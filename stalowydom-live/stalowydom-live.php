@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.56.3
+Version: 1.56.4
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.56.3');
+define('SDL_VER', '1.56.4');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2183,7 +2183,7 @@ function sdl_ga_report($q) {
 }
 function sdl_ga_stats() {
     $c = get_transient('sdl_ga2');
-    if ($c !== false) return $c;
+    if ($c !== false) { if (!get_option('sdl_ga_last')) update_option('sdl_ga_last', $c, false); return $c; }
     $st = get_option('googlesitekit_analytics-4_settings');
     $owner = is_array($st) && !empty($st['ownerID']) ? (int) $st['ownerID'] : 0;
     if (!$owner) { $a = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']); $owner = $a ? (int) $a[0] : 0; }
