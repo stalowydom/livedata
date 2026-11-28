@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.56.2
+Version: 1.56.3
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.56.2');
+define('SDL_VER', '1.56.3');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -113,7 +113,7 @@ add_action('rest_api_init', function () {
     /* odwiedziny strony z Google Analytics 4 (przez Site Kit) – dla Home Assistant, ten sam token */
     register_rest_route('sdl/v1', '/ga', [
         'methods'  => 'GET',
-        'callback' => function () { return sdl_ga_stats(); },
+        'callback' => function () { $o = sdl_ga_stats(); if (is_array($o) && current_user_can('manage_options')) $o['last_error'] = get_option('sdl_ga_err_log', null); return $o; },
         'permission_callback' => function (WP_REST_Request $r) {
             $token = (string) get_option('sdl_token');
             $given = (string) $r->get_header('x-sdl-token');
@@ -2207,7 +2207,13 @@ function sdl_ga_stats() {
     foreach (($sr['rows'] ?? []) as $row) $out['sources'][] = [$row['dimensionValues'][0]['value'], (int) $row['metricValues'][0]['value']];
     wp_set_current_user($prev);
     $out['updated'] = time();
-    if (!empty($GLOBALS['sdl_ga_err'])) { $out['error'] = $GLOBALS['sdl_ga_err']; return $out; }   /* błędu nie zapamiętujemy */
+    if (!empty($GLOBALS['sdl_ga_err'])) {   /* błędu nie zapamiętujemy; oddajemy ostatnie dobre dane, żeby licznik w HA nie spadał do zera */
+        update_option('sdl_ga_err_log', ['t' => time(), 'msg' => $GLOBALS['sdl_ga_err'], 'user' => $prev], false);
+        $last = get_option('sdl_ga_last');
+        if (is_array($last)) { $last['stale'] = true; $last['error'] = $GLOBALS['sdl_ga_err']; return $last; }
+        $out['error'] = $GLOBALS['sdl_ga_err']; return $out;
+    }
     set_transient('sdl_ga2', $out, HOUR_IN_SECONDS);
+    update_option('sdl_ga_last', $out, false);
     return $out;
 }
