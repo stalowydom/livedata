@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.62.1
+Version: 1.62.2
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.62.1');
+define('SDL_VER', '1.62.2');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1507,14 +1507,18 @@ add_shortcode('sdl_reqnet', function () {
     $tz = sdl_tz();
     $cop = ($c && !empty($v['power']) && $v['power'] > 3) ? $c['rec'] / $v['power'] : null;
     $spi = (!empty($v['flow_in']) && isset($v['power'])) ? $v['power'] / $v['flow_in'] : null;
-    /* sezon grzewczy: wszystkie doby ze średnią temperaturą zewnętrzną poniżej 12 °C */
+    /* sezon grzewczy: od 1 września do 31 sierpnia, doby ze średnią temperaturą zewnętrzną poniżej 12 °C */
+    $nowD = new DateTime('now', $tz);
+    $sy = (int) $nowD->format('Y') - ((int) $nowD->format('n') < 9 ? 1 : 0);
+    $season_start = $sy . '-09-01';
+    $season_name = $sy . '/' . substr((string) ($sy + 1), 2);
     $season = [];
     foreach (['flow_in', 'czerpnia', 'nawiew', 'wyciag', 'power'] as $m) {
         foreach (sdl_now_daily('reqnet', $m, 365, 'avg') as $row) $season[$row[0]][$m] = $row[1];
     }
     $s_rec = 0; $s_el = 0; $s_n = 0; $s_from = null;
     foreach ($season as $d => $x) {
-        if (!isset($x['czerpnia'], $x['power']) || $x['czerpnia'] >= 12) continue;
+        if ($d < $season_start || !isset($x['czerpnia'], $x['power']) || $x['czerpnia'] >= 12) continue;
         $k = sdl_rq_calc($x['flow_in'] ?? null, $x['czerpnia'], $x['nawiew'] ?? null, $x['wyciag'] ?? null);
         if (!$k || $x['power'] <= 3) continue;
         $s_rec += $k['rec'] * 24 / 1000; $s_el += $x['power'] * 24 / 1000; $s_n++;
@@ -1534,7 +1538,7 @@ add_shortcode('sdl_reqnet', function () {
   </div>
   <div class="sdl-kpis">
     <div class="sdl-kpi" style="border-top-color:#22c55e" title="Ciepło odzyskane przez wymiennik podzielone przez prąd wentylatorów – szczegóły w punkcie 6."><div class="sdl-kpi-label">COP rekuperatora teraz</div><div class="sdl-kpi-val"><?php echo sdl_num($cop, 0); ?></div><div class="sdl-kpi-sub">pompa ciepła: ok. 3</div></div>
-    <div class="sdl-kpi" style="border-top-color:#22c55e" title="SCOP: suma ciepła odzyskanego ÷ suma prądu wentylatorów, doby ze średnią temperaturą zewnętrzną poniżej 12 °C."><div class="sdl-kpi-label">SCOP – ten sezon</div><div class="sdl-kpi-val"><?php echo sdl_num($scop, 1); ?></div><div class="sdl-kpi-sub"><?php echo $s_n ? (int) $s_n . ' dób' . ($s_from ? ' od ' . esc_html(wp_date('j.m.Y', strtotime($s_from . ' 12:00'), $tz)) : '') . ' · ' . sdl_num($s_rec, 0) . ' kWh ciepła za ' . sdl_num($s_el, 1) . ' kWh prądu' : 'zbieramy dane'; ?></div></div>
+    <div class="sdl-kpi" style="border-top-color:#22c55e" title="SCOP: suma ciepła odzyskanego ÷ suma prądu wentylatorów w sezonie grzewczym (od 1 września), doby ze średnią temperaturą zewnętrzną poniżej 12 °C."><div class="sdl-kpi-label">SCOP – sezon <?php echo esc_html($season_name); ?></div><div class="sdl-kpi-val"><?php echo sdl_num($scop, 1); ?></div><div class="sdl-kpi-sub"><?php echo $s_n ? (int) $s_n . ' dób' . ($s_from ? ' od ' . esc_html(wp_date('j.m.Y', strtotime($s_from . ' 12:00'), $tz)) : '') . ' · ' . sdl_num($s_rec, 0) . ' kWh ciepła za ' . sdl_num($s_el, 1) . ' kWh prądu' : 'zbieramy dane'; ?></div></div>
     <div class="sdl-kpi" title="SPI – moc wentylatorów na każdy m³/h przetłaczanego powietrza. Im mniej, tym oszczędniej."><div class="sdl-kpi-label">SPI teraz</div><div class="sdl-kpi-val"><?php echo sdl_num($spi, 2); ?> <small>W/(m³/h)</small></div><div class="sdl-kpi-sub">poniżej ok. 0,45 = oszczędnie</div></div>
   </div>
   <p class="sdl-note">Odczyt z <?php echo esc_html(sdl_when($R['ts'])); ?> (czas polski). Wartości liczone ze wzorów opisanych niżej.</p>
@@ -1600,7 +1604,7 @@ add_shortcode('sdl_reqnet', function () {
   <p>Każda kilowatogodzina prądu wydana na wentylatory oddaje więc do domu <b>14–21 kWh ciepła</b>. Ciekawostka: przy mniejszej wydajności COP rośnie. Wentylatory zużywają nieproporcjonalnie mniej prądu (opór kanałów rośnie z kwadratem prędkości powietrza), a wolniej płynące powietrze ma więcej czasu na oddanie ciepła w wymienniku.</p>
 
   <h4 class="sdl-bil-h">SCOP – wynik za cały sezon</h4>
-  <p>Pojedynczy odczyt to zdjęcie chwili. Sprawiedliwą ocenę daje <b>SCOP</b> – sezonowy COP: suma ciepła odzyskanego od jesieni do wiosny podzielona przez sumę prądu wentylatorów. Liczymy go na bieżąco (kafelek wyżej) ze wszystkich dób, w których średnia temperatura na zewnątrz była niższa niż 12 °C. Latem wskaźnik traci sens: przy ciepłym powietrzu odzysk jest znikomy albo centrala otwiera bypass, a wtedy „COP” spadłby do zera, choć urządzenie pracuje dokładnie tak, jak powinno.</p>
+  <p>Pojedynczy odczyt to zdjęcie chwili. Sprawiedliwą ocenę daje <b>SCOP</b> – sezonowy COP: suma ciepła odzyskanego od jesieni do wiosny podzielona przez sumę prądu wentylatorów. Liczymy go na bieżąco (kafelek wyżej) dla sezonu grzewczego od 1 września do 31 sierpnia – ze wszystkich dób, w których średnia temperatura na zewnątrz była niższa niż 12 °C. Każdy sezon zaczyna się od zera, więc zimy da się porównywać między sobą. Latem wskaźnik traci sens: przy ciepłym powietrzu odzysk jest znikomy albo centrala otwiera bypass, a wtedy „COP” spadłby do zera, choć urządzenie pracuje dokładnie tak, jak powinno.</p>
 
   <h4 class="sdl-bil-h">Dwa uczciwe zastrzeżenia</h4>
   <ul>
