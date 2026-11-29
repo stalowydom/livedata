@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.60.2
+Version: 1.61.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.60.2');
+define('SDL_VER', '1.61.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1876,12 +1876,17 @@ function sdl_bufor_svg() {
     return ob_get_clean();
 }
 
+/* Aktualna krzywa grzewcza pompy (nastawy z hydroboksa) – punkty [temp. zewn., temp. wody], przesunięcie i histerezy */
+function sdl_heiko_krzywa() {
+    return ['pts' => [[-20, 44], [-10, 41], [-5, 39], [5, 35], [10, 30]], 'shift' => 0, 'start' => 3, 'stop' => 2, 'since' => '29.11.2026'];
+}
+
 /* [sdl_prowadzenie] – rozdział „Prowadzenie pompy i dobór mocy” (osobny od laboratorium) */
 add_shortcode('sdl_prowadzenie', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
     wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
     wp_enqueue_script('sdl-prowadzenie', SDL_URL . 'assets/sdl-prowadzenie.js', ['chartjs'], SDL_VER, true);
-    wp_localize_script('sdl-prowadzenie', 'SDLPROW', ['url' => rest_url('sdl/v1/series?device=heiko&metrics=power,hz&range=12h')]);
+    wp_localize_script('sdl-prowadzenie', 'SDLPROW', ['url' => rest_url('sdl/v1/series?device=heiko&metrics=power,hz&range=12h'), 'curveUrl' => rest_url('sdl/v1/series?device=heiko&metrics=setpoint,outdoor&range=48h'), 'curve' => sdl_heiko_krzywa()]);
     ob_start(); ?>
 <div class="sdl-wrap sdl-bilans sdl-prow-ch">
   <h3 class="sdl-bil-h" id="prowadzenie-pompy">Jak diesel na powiatowej</h3>
@@ -1890,13 +1895,24 @@ add_shortcode('sdl_prowadzenie', function () {
   <ul>
     <li><b>Krzywa grzewcza</b> – jak szybko jedziemy: im zimniej na zewnątrz, tym cieplejszą wodę zadaje pompa.</li>
     <li><b>Histerezy</b> – długość odcinków między światłami: od jakiej temperatury zbiornika pompa rusza i przy jakiej staje.</li>
-    <li><b>Redukcja obrotów od różnicy temperatur na skraplaczu (u nas 6 K)</b> – ogranicznik obrotów: gdy woda wychodząca z pompy jest o więcej niż 6 K cieplejsza od wracającej, sprężarka zwalnia. Przy naszym przepływie (ok. 0,9 m³/h) 6 K to ok. 6 kW ciepła – i właśnie to trzyma sprężarkę na 50–60 Hz.</li>
+    <li><b>„Redukcja prędkości obrotowej sprężarki od różnicy temperatury na skraplaczu”</b> – mimo nazwy w naszych testach działa jak <b>wybór biegu na starcie</b>: im większa wartość, tym niższe obroty, od których sprężarka rusza i na których jedzie (szczegóły niżej, w teście 4 / 6 / 10 K).</li>
     <li><b>Regulator z prognozą pogody</b> (krok 4) – patrzenie daleko przed maskę zamiast hamowania w ostatniej chwili.</li>
   </ul>
-  <p><b>Noc i przedpołudnie 29.11.2026 (−2…−6 °C na zewnątrz):</b> siedem cykli grzania po 44–56 minut, z przerwami 44–77 minut – ok. 0,6 startu na godzinę. Każdy cykl wygląda podobnie: start na 55 Hz, rozpędzenie do 61 Hz i ok. 2,7 kW, potem 50–55 Hz przez większość cyklu – różnica temperatur na skraplaczu stoi wtedy przy 6 K, czyli przy ograniczniku. Jeden cykl zużywa ok. 1,9–2,4 kWh prądu. Prawie w każdym cyklu przychodzi odszranianie: pompa na ok. minutę odwraca obieg i oddaje trochę ciepła ze zbiornika do parownika, żeby stopić szron. Z różnicy temperatur na wymienniku pompy wychodzi ok. 0,05–0,1 kWh na jedno odszronienie, czyli 1–2 % ciepła z cyklu – więcej kosztują kilka minut, w których pompa nie grzeje.</p>
+  <p><b>Noc i przedpołudnie 29.11.2026 (−2…−6 °C na zewnątrz):</b> siedem cykli grzania po 44–56 minut, z przerwami 44–77 minut – ok. 0,6 startu na godzinę. Każdy cykl wygląda podobnie: start na 55 Hz, rozpędzenie do 61 Hz i ok. 2,7 kW, potem 50–55 Hz przez większość cyklu, a różnica temperatur na skraplaczu (woda wychodząca minus wracająca) ok. 6 K. Jeden cykl zużywa ok. 1,9–2,4 kWh prądu. Prawie w każdym cyklu przychodzi odszranianie: pompa na ok. minutę odwraca obieg i oddaje trochę ciepła ze zbiornika do parownika, żeby stopić szron. Z różnicy temperatur na wymienniku pompy wychodzi ok. 0,05–0,1 kWh na jedno odszronienie, czyli 1–2 % ciepła z cyklu – więcej kosztują kilka minut, w których pompa nie grzeje.</p>
   <p>Zmierzony COP (zbiornik jako ciepłomierz) wyszedł w tych cyklach ok. 2,0–2,35. To mniej niż w katalogu (tabela niżej) i wiemy dlaczego: woda w zbiorniku ma 36–42 °C, a nie 35 °C (wymaga tego wężownica mat), w naszym liczniku są też pompa obiegowa i automatyka, a tabela producenta nie uwzględnia rozruchów i odszraniania. Woda za zaworem mieszającym była poniżej zadanej o więcej niż 0,5 K przez 39 % czasu – przed zmianami nastaw przez 43–52 %, a średni niedobór spadł z ok. 2 K do 0,5 K.</p>
   <div class="sdl-card sdl-prow"><div class="sdl-canvas sdl-chart-tall"><canvas data-prow="chart" role="img" aria-label="Wykres z ostatnich 12 godzin: moc pobierana przez pompę ciepła w kilowatach i częstotliwość sprężarki w hercach"></canvas></div>
   <p class="sdl-note">Ostatnie 12 godzin, odczyty co 5 minut. Pomarańczowe pole to moc pobierana z sieci, niebieska linia – obroty sprężarki. Krótkie zapady mocy w trakcie cyklu to zwykle odszranianie.</p></div>
+  <p id="test-redukcji"><b>Test 29.11.2026: czym naprawdę jest „redukcja obrotów od różnicy temperatur na skraplaczu”?</b> Wcześniej opisywaliśmy ją tutaj jako ogranicznik różnicy temperatur na skraplaczu. Sprawdziliśmy to trzema nastawami przy ok. −3 °C – i ta hipoteza upadła: różnica temperatur na skraplaczu wynosiła ok. 6 K przy każdej nastawie. Za to bardzo wyraźnie zmieniał się bieg, na którym sprężarka rusza:</p>
+  <ul>
+    <li><b>4 K:</b> start i szczyt 66 Hz (ok. 3 kW), potem schodzenie po progach 61 → 55 → 52 → 49 → 43 Hz; COP ok. 2,28.</li>
+    <li><b>6 K</b> (nocne cykle): szczyt 61 Hz, potem 50–55 Hz; COP ok. 2,2–2,3.</li>
+    <li><b>10 K:</b> szczyt tylko 55 Hz, potem 52 → 49 → 48 Hz; COP ok. 2,25.</li>
+  </ul>
+  <p>Sprężarka zmienia obroty stałymi progami, a nastawa decyduje, z którego progu startuje. Pasuje do tego wyjaśnienie, że sterownik zaczyna zwalniać, gdy temperatura w zbiorniku zbliży się do punktu zatrzymania na mniej niż ustawioną liczbę kelwinów – przy 10 K jest „blisko” już od startu. <b>Na rachunek nastawa prawie nie wpływa:</b> średnie obroty w cyklu wyszły podobne (ok. 52–53 Hz), a COP mieści się w granicach dokładności pomiaru. Zmienia się kształt cyklu – przy 10 K pompa pracuje równiej, bez szczytów mocy – więc tak zostawiamy. Spodziewamy się, że w mrozy dzięki temu cykle będą wyraźnie dłuższe. Dla porównania ładowanie ciepłej wody idzie zawsze pełną mocą (76 Hz, ok. 3,8 kW), niezależnie od tej nastawy – i ma COP ok. 2,0.</p>
+  <h4 class="sdl-bil-h" id="krzywa-grzewcza">Krzywa grzewcza pompy – teraz</h4>
+  <p>Krzywa mówi pompie, do jakiej temperatury ma grzać zbiornik przy danej pogodzie. Pompa rusza, gdy czujnik na dole zbiornika spadnie o 3 K poniżej krzywej, i staje 2 K powyżej niej – stąd pasmo wokół linii. Kropki to temperatura zadana przez sterownik w ostatnich 48 godzinach: nie leżą idealnie na linii, bo sterownik liczy krzywą z uśrednionej temperatury zewnętrznej, a nie z bieżącego odczytu.</p>
+  <div class="sdl-card sdl-prow"><div class="sdl-canvas sdl-chart-tall"><canvas data-prow="curve" role="img" aria-label="Wykres krzywej grzewczej pompy: temperatura wody zadana w zależności od temperatury zewnętrznej, z pasmem włączenia i wyłączenia oraz punktami z ostatnich 48 godzin"></canvas></div>
+  <p class="sdl-note">Punkty krzywej (hydroboks, od <?php echo esc_html(sdl_heiko_krzywa()['since']); ?>): −20 / −10 / −5 / +5 / +10 °C → 44 / 41 / 39 / 35 / 30 °C, przesunięcie 0 K. Odczyty co 5 minut; chwile grzania ciepłej wody (zadana ok. 48 °C) pominięte.</p></div>
   <p><b>Lekcja z tej samej nocy:</b> po zmianie przesunięcia krzywej w aplikacji w chmurze sterownik po cichu wyłączył krzywą grzewczą. Przez 8 godzin pompa grzała ze stałą temperaturą 37 °C, a dom przy −5 °C nie dogrzewał się w pełni. Od tej pory po każdej zmianie w chmurze sprawdzamy pierwszy ekran ustawień ogrzewania w hydroboksie.</p>
   <p><b>Dlaczego nie zwężamy histerezy, żeby woda w zbiorniku była chłodniejsza?</b> Obniżenie temperatury zatrzymania o 1 K poprawiłoby COP tylko o ok. 1–1,5 %, a zbiornik mieściłby o ok. 20 % mniej ciepła na cykl – czyli o ok. 25 % więcej startów, a każdy start to znowu rozpędzanie sprężarki. Ciekawe, że według tabeli producenta (niżej) w mrozie COP prawie nie zależy od obrotów: przy −7 °C i wodzie 35 °C to ok. 3,0 przy 36 Hz i 3,4 przy 76 Hz. Najwięcej daje niższa temperatura wody – dlatego następne kroki dotyczą zbiornika i wężownicy, a nie samych obrotów.</p>
   <h3 class="sdl-bil-h" id="jaka-pompa">Jaka pompa wystarczyłaby temu domowi?</h3>
