@@ -243,3 +243,4 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 @keyframes sdl-flash-k{0%{background:rgba(249,115,22,.35)}100%{background:transparent}}
 .sdl-flash{animation:sdl-flash-k 2s ease-out;border-radius:6px}
 @media (prefers-reduced-motion:reduce){.sdl-flash{animation:none}}
+.sdl-bufsvg{background:var(--sdl-card);border-radius:10px;padding:14px;margin:14px 0;overflow-x:auto}.sdl-bufsvg svg{display:block;width:100%;min-width:560px;max-width:760px;height:auto;margin:0 auto}

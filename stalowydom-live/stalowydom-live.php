@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.59.3
+Version: 1.60.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.59.3');
+define('SDL_VER', '1.60.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1739,7 +1739,7 @@ add_shortcode('sdl_plan', function () {
   <p class="sdl-bil-lead">Liczby na tej stronie pokazują nie tylko pompę, ale cały układ, w którym pracuje. Kilka jego cech zmienia sposób czytania danych – a część z nich chcemy w najbliższych latach poprawić.</p>
 
   <h3 class="sdl-bil-h">1. Zużycie „CWU” a ogrzewanie – jak czytać podział</h3>
-  <p>Pompa grzeje jeden zasobnik NOEL 700 l. W górnej części ma wężownicę ciepłej wody (CWU), a w dolnej wężownicę miedzianą, która zasila kapilarne maty sufitowe. W praktyce <b>część energii zapisanej jako „CWU” to w rzeczywistości ogrzewanie domu</b>: gdy pompa grzeje zasobnik w trybie CWU, maty pobierają z niego ciepło.</p>
+  <p>Pompa grzeje jeden zasobnik NOEL (625 l). W górnej części ma wężownicę ciepłej wody (CWU), a w dolnej wężownicę miedzianą, która zasila kapilarne maty sufitowe. W praktyce <b>część energii zapisanej jako „CWU” to w rzeczywistości ogrzewanie domu</b>: gdy pompa grzeje zasobnik w trybie CWU, maty pobierają z niego ciepło.</p>
   <p>Widać to w danych. Dobowe zużycie na „CWU” rośnie razem z mrozem – z ok. 6,6 kWh przy +1,6 °C do ok. 10 kWh przy −1,5 °C (23–26.11.2026) – a przecież ilość ciepłej wody zużywanej przez domowników nie zależy od pogody. Do tego maty dostają ciepło z wody o temperaturze CWU, a nie z obiegu niskotemperaturowego, co obniża sprawność pompy.</p>
   <p>Dlatego <b>podział CO / CWU traktujemy orientacyjnie</b>. Miarodajne jest zużycie łączne, przeliczone na temperaturę zewnętrzną – stąd wykres kWh na stopień wyżej na stronie.</p>
 
@@ -1756,6 +1756,22 @@ add_shortcode('sdl_plan', function () {
   </ol>
   <p>Wszystkie zmiany zmierzymy tym samym wskaźnikiem kWh na stopień – żeby porównanie „przed i po” było uczciwe.</p>
 
+  <h4 class="sdl-bil-h" id="wymiennik-plytowy">Plan na wymiennik płytowy</h4>
+  <p>Osobny bufor to plan na czas po garażu. Jedną rzecz możemy jednak poprawić wcześniej – a dane z 29.11.2026 pokazały, że to najważniejsze wąskie gardło całej instalacji: <b>wężownica, przez którą ciepło z zasobnika płynie do mat</b>.</p>
+  <p><b>Co zmierzyliśmy.</b> Zmierzyliśmy wysokości wszystkich czujników, króćców i gniazd zasobnika (rysunek niżej). Zasobnik NOEL ma 625 l i został wykonany na zamówienie – dolną wężownicę producent zrobił pod maty zamiast pod kolektory słoneczne. Okazało się, że wężownica ogrzewania zajmuje tylko 20 cm wysokości (65–85 cm nad podłogą). Przy ok. 2,5 kW ciepła traci ok. 4 K. Przykład z 29.11.2026, tuż przed startem pompy: woda w zasobniku przy wężownicy 33,1 °C, a za zaworem mieszającym otwartym na 100 % tylko 29,1 °C. Żeby maty dostały swoją temperaturę, zasobnik musi być o ok. 4 K cieplejszy niż woda do mat – a każdy stopień wyżej to 2–3 % gorszy COP. Pod koniec rozładowania zawór otwiera się na 100 % i przestaje dociągać, stąd chłodniejsze pokoje w części doby.</p>
+  <?php echo sdl_bufor_svg(); ?>
+  <p class="sdl-note">Wysokości w cm od podłogi (pomiary własne, 29.11.2026). Czujniki siedzą w tulejach po jednej stronie zbiornika, króćce i gniazda grzałek po innych stronach – rysunek pokazuje wysokości, nie rozmieszczenie na obwodzie.</p>
+  <p><b>Co zmieniamy.</b> Wężownicę ogrzewania zastąpi wymiennik płytowy, dobrany na stratę 0,6–1 K zamiast ok. 4 K:</p>
+  <ul>
+    <li><b>Strona zasobnika:</b> pobór z wolnego gniazda 2" na 97 cm – nad wlotem ciepłej wody z pompy (76 cm), więc wymiennik dostaje najcieplejszą wodę strefy ogrzewania, a nie wodę z górnej strefy ciepłej wody użytkowej. Powrót do wolnego gniazda grzałki na 45 cm – nad wylotem do pompy (35 cm) i nad jej czujnikiem (31,5 cm), żeby zimna woda nie trafiała prosto na czujnik, który steruje pompą.</li>
+    <li><b>Własna pompka obiegowa</b> po stronie zasobnika, ok. 0,5–0,6 m³/h, z regulacją obrotów – przepływ minimalnie większy niż po stronie mat. Wersji „na grawitację” nie będzie: przy 52 cm wysokości i 4 K różnicy siła wyporu to kilka paskali, a wymiennik potrzebuje setek.</li>
+    <li><b>Strona mat bez zmian:</b> ten sam zawór mieszający i ta sama regulacja w Sinum. Wymiennik dalej oddziela wodę w matach (kapilary 4,3 mm) od wody w zasobniku – dlatego nie podłączamy mat do zasobnika bezpośrednio.</li>
+    <li><b>Pomiary:</b> czujniki na wejściu i wyjściu wymiennika po obu stronach, a w studzience na 103,5 cm – tuż nad poborem – czujnik wody, która płynie do wymiennika. Wszystko trafi do Home Assistant: stratę na wymienniku zobaczymy na żywo, a przy znanym przepływie pompki dostaniemy prosty ciepłomierz.</li>
+    <li><b>Montaż:</b> pionowo, na froncie zasobnika, między gniazdami 97 i 45 cm – odstęp 52 cm jest zbliżony do rozstawu króćców typowego wymiennika, więc podejścia będą krótkie. Starą wężownicę odetniemy i zostawimy jako rezerwę.</li>
+  </ul>
+  <p><b>Dom teraz, garaż osobno.</b> Na dom wystarczy wymiennik ok. 150 kW z przyłączami 1" (to wartość katalogowa – dobieramy go z dużym zapasem, żeby przy naszych 2–4 kW strata była poniżej 1 K). Wspólny wymiennik dla domu i garażu musiałby mieć ok. 300 kW i przyłącza 6/4" – na froncie zasobnika się nie zmieści, a czekanie na garaż oznaczałoby co najmniej dwa sezony bez poprawy. Dlatego garaż dostanie później <b>własny wymiennik</b> na swój obieg: każdy dobrany do swojego obciążenia, z małą pompką, a awaria jednego nie wyłącza drugiego. Wolnych gniazd w zasobniku wystarczy.</p>
+  <p><b>Czego się spodziewamy.</b> Zysk z mniejszej straty można wydać na dwa sposoby: na COP (zasobnik ok. 3 K chłodniejszy przy tym samym komforcie – szacujemy 6–10 % mniej prądu na ogrzewanie) albo na dłuższe przerwy między cyklami (te same temperatury w zasobniku, ok. 3 K zapasu więcej za zaworem). Pewnie wybierzemy coś pośrodku. Przerwy między cyklami pokazują, że w ogrzewaniu pracuje ok. 250–500 l wody – więcej, niż wynikałoby z samego położenia króćców, bo woda schłodzona przy wężownicy opada, a cieplejsza z dołu podchodzi w górę. Efekt zmierzymy tym samym wskaźnikiem kWh na stopień, COP z cykli i czasem, w którym zawór stoi na 100 % i nie dociąga. Czy osobny bufor dla ogrzewania będzie potem jeszcze potrzebny, pokażą pomiary.</p>
+
   <h3 class="sdl-bil-h" id="czego-nauczyl-nas-dom">4. Czego nauczył nas ten dom</h3>
   <p>Układ mat zostaje bez zmian – jego przebudowa oznaczałaby zbyt duże zniszczenia wykończonych wnętrz. Gdybyśmy jednak budowali dziś, zrobilibyśmy to inaczej:</p>
   <ul>
@@ -1768,7 +1784,7 @@ add_shortcode('sdl_plan', function () {
   <p>Przejrzeliśmy wszystkie ekrany sterownika hydroboksa i porównaliśmy nastawy z danymi z ostatnich tygodni. Wniosek: pompa pracuje poprawnie, ale część ustawień każe jej grzać wodę cieplej, niż dom potrzebuje. A każdy stopień niżej to ok. 2–3% lepszy COP.</p>
   <p>Zmiany wprowadzamy <b>po kolei, co kilka dni</b>, a nie wszystkie naraz. Inaczej nie dałoby się powiedzieć, która zmiana ile dała – ani która odpowiada za ewentualny chłodniejszy pokój czy więcej startów sprężarki. Każdy krok oceniamy na tych samych danych co resztę strony: COP z cykli bufora, liczba startów, czas pracy i temperatury w pokojach, przy podobnej pogodzie.</p>
   <h4 class="sdl-bil-h" id="kalibracja">Krok 0: kalibracja czujników – zanim cokolwiek policzymy</h4>
-  <p>Już pierwsza noc z krzywą grzewczą pokazała, że czujniki w instalacji nie mówią tym samym językiem. W zbiorniku siedzą obok siebie czujniki pompy i nasze czujniki Zigbee (wszystkie w tulejach, czyli w wodzie). Czujnik pompy na dole zbiornika pokazuje o ok. 2 K więcej niż Zigbee obok – a nawet więcej niż czujnik pompy w połowie zbiornika, co w zbiorniku z ciepłą wodą u góry jest fizycznie niemożliwe. Jeden z czujników zaworu mieszającego wskazuje z kolei temperaturę powietrza w maszynowni, zamiast wody.</p>
+  <p>Już pierwsza noc z krzywą grzewczą pokazała, że czujniki w instalacji nie mówią tym samym językiem. W zbiorniku siedzą obok siebie czujniki pompy i nasze czujniki Zigbee (wszystkie w tulejach, czyli w wodzie). Czujnik pompy na dole zbiornika pokazuje o ok. 2 K więcej niż czujnik Zigbee 11 cm wyżej – a nawet więcej niż czujnik pompy w połowie zbiornika, co w zbiorniku z ciepłą wodą u góry jest fizycznie niemożliwe. Jeden z czujników zaworu mieszającego wskazuje z kolei temperaturę powietrza w maszynowni, zamiast wody.</p>
   <p>To nie drobiazg: pompa reguluje grzanie na swoim czujniku z dołu zbiornika. Jeśli zawyża on o 2 K, pompa rusza za późno, a maty przez część doby dostają chłodniejszą wodę, niż ustawiliśmy. Dlatego przed oceną kolejnych nastaw kalibrujemy wszystko, co się da wyjąć:</p>
   <ul>
     <li><b>Punkt 0,0 °C – lód z wodą.</b> Naczynie pełne pokruszonego lodu, zalane wodą tylko w szczelinach. To wzorzec praktycznie laboratoryjny: mieszanina lodu i wody ma zawsze 0 °C, niezależnie od tego, co pokazuje jakikolwiek termometr. Odchyłka każdego czujnika to jego poprawka.</li>
@@ -1803,6 +1819,62 @@ add_shortcode('sdl_plan', function () {
 <?php
     return ob_get_clean();
 });
+
+/* Przekrój bufora NOEL z wysokościami (pomiary 29.11.2026) i planowanym wymiennikiem płytowym */
+function sdl_bufor_svg() {
+    $T = '#c9d3dd'; $M = '#8a9aa8';
+    ob_start(); ?>
+<div class="sdl-bufsvg"><svg viewBox="0 0 680 650" role="img" aria-labelledby="sdl-buf-t sdl-buf-d" font-family="inherit">
+<title id="sdl-buf-t">Przekrój bufora NOEL z wysokościami czujników i króćców</title>
+<desc id="sdl-buf-d">Zbiornik od 6 do 200 cm nad podłogą. Czujniki: TC 31,5 cm, NOEL dół 43, czujnik Sinum 58, NOEL środek 91,5, TW 101,5, studzienka 103,5, NOEL góra 171,5. Króćce: powrót do pompy 35, wężownica ogrzewania 65–85, zasilanie ogrzewania z pompy 76, wężownica CWU 109–185, zasilanie CWU z pompy 137. Gniazda grzałek 34 i 45 cm, gniazdo 97 cm. Planowany wymiennik płytowy: pobór z 97 cm, powrót na 45 cm.</desc>
+<defs><marker id="sdlbuf-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5"/></marker></defs>
+<rect x="230" y="79" width="120" height="198" fill="#F09595" opacity="0.16"/>
+<rect x="230" y="339" width="120" height="52" fill="#EF9F27" opacity="0.28"/>
+<rect x="230" y="40" width="120" height="504" rx="10" fill="none" stroke="<?php echo $M; ?>" stroke-width="1.2"/>
+<line x1="190" y1="560" x2="400" y2="560" stroke="<?php echo $M; ?>"/>
+<polyline points="335,391 270,382 335,373 270,365 335,356 270,348 335,339" fill="none" stroke="#EF9F27" stroke-width="2"/>
+<polyline points="335,277 270,265 335,253 270,241 335,229 270,217 335,205 270,193 335,181 270,169 335,157 270,145 335,133 270,121 335,109 270,97 335,85 305,79" fill="none" stroke="#F0997B" stroke-width="1.5"/>
+<rect x="231" y="466" width="10" height="11" fill="#888780"/><rect x="243" y="466" width="10" height="11" fill="#888780"/>
+<rect x="231" y="437" width="10" height="11" fill="#888780"/><rect x="243" y="437" width="10" height="11" fill="none" stroke="#B4B2A9"/>
+<rect x="231" y="302" width="10" height="11" fill="none" stroke="#B4B2A9"/>
+<g stroke="<?php echo $M; ?>" stroke-width="1.2" fill="none">
+<line x1="220" y1="478" x2="258" y2="478"/><line x1="220" y1="448" x2="262" y2="448"/><line x1="220" y1="409" x2="258" y2="409"/>
+<line x1="220" y1="322" x2="258" y2="322"/><polyline points="220,300 230,296 258,296"/><polyline points="220,280 236,291 258,291"/><line x1="220" y1="114" x2="258" y2="114"/></g>
+<circle cx="258" cy="478" r="3.5" fill="#F09595"/><circle cx="262" cy="448" r="3.5" fill="#85B7EB"/><circle cx="258" cy="409" r="3.5" fill="#85B7EB"/>
+<circle cx="258" cy="322" r="3.5" fill="#85B7EB"/><circle cx="258" cy="296" r="3.5" fill="#F09595"/><circle cx="258" cy="291" r="3" fill="#5DCAA5"/><circle cx="258" cy="114" r="3.5" fill="#85B7EB"/>
+<g fill="<?php echo $T; ?>" font-size="12" text-anchor="end">
+<text x="214" y="482" font-weight="700" fill="#fff">TC 31,5</text><text x="214" y="452">NOEL dół 43</text><text x="214" y="413">czujnik Sinum 58</text>
+<text x="214" y="326">NOEL środek 91,5</text><text x="214" y="304" font-weight="700" fill="#fff">TW 101,5</text><text x="214" y="284">studzienka 103,5</text><text x="214" y="118">NOEL góra 171,5</text></g>
+<g stroke-width="2">
+<line x1="350" y1="469" x2="372" y2="469" stroke="#85B7EB" marker-end="url(#sdlbuf-a)"/>
+<line x1="372" y1="362" x2="352" y2="362" stroke="#F09595" marker-end="url(#sdlbuf-a)"/>
+<line x1="372" y1="204" x2="352" y2="204" stroke="#F09595" marker-end="url(#sdlbuf-a)"/>
+<line x1="372" y1="391" x2="352" y2="391" stroke="#EF9F27" marker-end="url(#sdlbuf-a)"/>
+<line x1="350" y1="339" x2="372" y2="339" stroke="#EF9F27" marker-end="url(#sdlbuf-a)"/>
+<line x1="372" y1="277" x2="352" y2="277" stroke="#F0997B" marker-end="url(#sdlbuf-a)"/>
+<line x1="350" y1="79" x2="372" y2="79" stroke="#F0997B" marker-end="url(#sdlbuf-a)"/></g>
+<g fill="<?php echo $T; ?>" font-size="12">
+<text x="380" y="473">35 – powrót do pompy</text><text x="380" y="395">65 – wężownica CO: z mat</text>
+<text x="380" y="366" font-weight="700" fill="#fff">76 – zasilanie CO z pompy</text><text x="380" y="343">85 – wężownica CO: na zawór</text>
+<text x="380" y="281">109 – wężownica CWU: zimna</text><text x="380" y="208" font-weight="700" fill="#fff">137 – zasilanie CWU z pompy</text>
+<text x="380" y="83">185 – wężownica CWU: ciepła</text>
+<text x="400" y="31">dach 200</text><text x="372" y="548">dno 6</text><text x="408" y="575">podłoga 0</text>
+<text x="618" y="292" text-anchor="middle">97</text><text x="618" y="470" text-anchor="middle">45</text></g>
+<g stroke="#5DCAA5" stroke-width="1.5" fill="none">
+<path d="M350 308 L596 308" stroke-dasharray="6 4" marker-end="url(#sdlbuf-a)"/><path d="M600 443 L354 443" stroke-dasharray="6 4" marker-end="url(#sdlbuf-a)"/>
+<circle cx="560" cy="443" r="8"/><rect x="600" y="300" width="36" height="151" rx="4" stroke-dasharray="6 4"/>
+<path d="M604 320H632M604 340H632M604 360H632M604 380H632M604 400H632M604 420H632" stroke-width="0.8"/></g>
+<g fill="<?php echo $T; ?>" font-size="12">
+<line x1="30" y1="600" x2="52" y2="600" stroke="#EF9F27" stroke-width="2"/><text x="58" y="604">wężownica CO</text>
+<line x1="160" y1="600" x2="182" y2="600" stroke="#F0997B" stroke-width="1.5"/><text x="188" y="604">wężownica CWU</text>
+<rect x="300" y="594" width="10" height="11" fill="#888780"/><text x="316" y="604">grzałka w gnieździe 2" (kontur: gniazdo wolne)</text>
+<circle cx="35" cy="630" r="3.5" fill="#F09595"/><text x="45" y="634">czujnik pompy</text>
+<circle cx="160" cy="630" r="3.5" fill="#85B7EB"/><text x="170" y="634">NOEL / Sinum</text>
+<line x1="282" y1="630" x2="304" y2="630" stroke="#5DCAA5" stroke-width="1.5" stroke-dasharray="6 4"/><text x="310" y="634">wymiennik płytowy i pompka (plan)</text></g>
+</svg></div>
+<?php
+    return ob_get_clean();
+}
 
 /* [sdl_prowadzenie] – rozdział „Prowadzenie pompy i dobór mocy” (osobny od laboratorium) */
 add_shortcode('sdl_prowadzenie', function () {
