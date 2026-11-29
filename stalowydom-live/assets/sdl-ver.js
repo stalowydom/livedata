@@ -29,7 +29,7 @@
     log.querySelectorAll('a.sdl-ver-go').forEach(function (a) {
       a.addEventListener('click', function (e) {
         var id = a.getAttribute('href').slice(1);
-        if (!document.getElementById(id)) return;
+        if (!find(id)) return;
         e.preventDefault(); setOpen(false); goTo(id, true);
       });
     });
@@ -41,8 +41,16 @@
     var h = document.querySelector('.et-l--header, #main-header, header'), adm = document.getElementById('wpadminbar');
     return (h && getComputedStyle(h).position === 'fixed' ? h.offsetHeight : 0) + (adm ? adm.offsetHeight : 0);
   }
+  /* cel linku: element o tym id, a gdy go nie ma – nagłówek, którego tekst (bez polskich znaków, z myślnikami) zaczyna się od id */
+  function slug(t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0142/g, 'l').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function find(id) {
+    var t = document.getElementById(id); if (t) return t;
+    var hs = document.querySelectorAll('h1,h2,h3,h4'), pre = null;
+    for (var i = 0; i < hs.length; i++) { var s = slug(hs[i].textContent || ''); if (s === id) return hs[i]; if (!pre && s.indexOf(id) === 0) pre = hs[i]; }
+    return pre;
+  }
   function goTo(id, push) {
-    var t = document.getElementById(id); if (!t) return;
+    var t = find(id); if (!t) return;
     var box = t.closest('.sdl-demo-box');
     if (box && t.closest('.sdl-demo-hide')) { var bar = box.querySelector('.sdl-demo-bar'); if (bar && bar.getAttribute('aria-expanded') !== 'true') bar.click(); }
     setTimeout(function () {
@@ -55,7 +63,7 @@
   function start() {
     document.querySelectorAll('.sdl-ver[data-sdl-ver]').forEach(init);
     var h = location.hash.slice(1);
-    if (h && /^[A-Za-z][A-Za-z0-9_-]*$/.test(h)) setTimeout(function () { var t = document.getElementById(h); if (t && t.closest('.sdl-demo-hide')) goTo(h); }, 600);
+    if (h && /^[A-Za-z][A-Za-z0-9_-]*$/.test(h)) setTimeout(function () { var t = find(h); if (t && (t.closest('.sdl-demo-hide') || !document.getElementById(h))) goTo(h); }, 600);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

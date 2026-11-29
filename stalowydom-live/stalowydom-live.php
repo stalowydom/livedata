@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.58.0
+Version: 1.59.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.58.0');
+define('SDL_VER', '1.59.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1734,8 +1734,6 @@ add_shortcode('sdl_plan', function () {
     wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
     wp_enqueue_script('sdl-zawor', SDL_URL . 'assets/sdl-zawor.js', ['chartjs'], SDL_VER, true);
     wp_localize_script('sdl-zawor', 'SDLZAW', ['maty' => rest_url('sdl/v1/series?device=maty&metrics=zawor_zadana,zawor_temp&range=48h'), 'heiko' => rest_url('sdl/v1/series?device=heiko&metrics=setpoint,outdoor&range=48h')]);
-    wp_enqueue_script('sdl-prowadzenie', SDL_URL . 'assets/sdl-prowadzenie.js', ['chartjs'], SDL_VER, true);
-    wp_localize_script('sdl-prowadzenie', 'SDLPROW', ['url' => rest_url('sdl/v1/series?device=heiko&metrics=power,hz&range=12h')]);
     ob_start(); ?>
 <div class="sdl-wrap sdl-bilans sdl-plan">
   <p class="sdl-bil-lead">Liczby na tej stronie pokazują nie tylko pompę, ale cały układ, w którym pracuje. Kilka jego cech zmienia sposób czytania danych – a część z nich chcemy w najbliższych latach poprawić.</p>
@@ -1801,7 +1799,20 @@ add_shortcode('sdl_plan', function () {
   <p>Kolejność: kalibracja czujników, obserwacja kroku 1, sprawdzenie, czy Home Assistant może zapisywać korektę zaworu i przesunięcie krzywej pompy, potem najpierw sam dostrajany zapas pompy (to on likwiduje „zawór nie dobija”), a na końcu korekta z pokoi.</p>
   <p id="tryb-cichy"><b>Sprawdzone: tryb cichy nie zmniejsza mocy (28.11.2026).</b> Liczyliśmy, że „tryb cichej pracy nocnej” obetnie obroty sprężarki – niższe obroty to zwykle wyższy COP i spokojniejsze ładowanie bufora. Test przy −4 °C pokazał coś innego. W trybie cichym sprężarka i tak rozpędziła się do 61 Hz, a pompa brała ok. 2,9 kW. Gdy wyłączyliśmy tryb cichy w trakcie cyklu, sprężarka pracowała dalej na tych samych obrotach, a przyspieszył tylko wentylator jednostki zewnętrznej – z ok. 575 do ponad 630 obr./min.</p>
   <p>Wniosek: w naszej pompie tryb cichy ogranicza wyłącznie wentylator. Pompa jest ciszej, ale nie oszczędniej – w mróz może być nawet gorzej, bo przez parownik przepływa mniej powietrza, więc jest zimniejszy, szybciej szronieje, a COP spada. Hałas nikomu u nas nie przeszkadza, więc tryb cichy zostaje wyłączony. Wyniki kolejnych kroków opiszemy tutaj.</p>
-  <h4 class="sdl-bil-h" id="prowadzenie-pompy">Prowadzenie pompy – jak diesel na powiatowej</h4>
+</div>
+<?php
+    return ob_get_clean();
+});
+
+/* [sdl_prowadzenie] – rozdział „Prowadzenie pompy i dobór mocy” (osobny od laboratorium) */
+add_shortcode('sdl_prowadzenie', function () {
+    wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
+    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    wp_enqueue_script('sdl-prowadzenie', SDL_URL . 'assets/sdl-prowadzenie.js', ['chartjs'], SDL_VER, true);
+    wp_localize_script('sdl-prowadzenie', 'SDLPROW', ['url' => rest_url('sdl/v1/series?device=heiko&metrics=power,hz&range=12h')]);
+    ob_start(); ?>
+<div class="sdl-wrap sdl-bilans sdl-prow-ch">
+  <h3 class="sdl-bil-h" id="prowadzenie-pompy">Jak diesel na powiatowej</h3>
   <p>Pompa z falownikiem przypomina samochód z silnikiem Diesla. Spod świateł rusza się na wyższych obrotach, a na powiatowej wrzuca wyższy bieg i jedzie spokojnie – wtedy pali najmniej. Najgorsza jest jazda miejska: ciągłe ruszanie i hamowanie. Dla pompy „miastem” są krótkie cykle, „powiatową” – długie cykle na niskich obrotach.</p>
   <p>Każda nastawa sterownika ma swój odpowiednik za kierownicą:</p>
   <ul>
@@ -1816,7 +1827,7 @@ add_shortcode('sdl_plan', function () {
   <p class="sdl-note">Ostatnie 12 godzin, odczyty co 5 minut. Pomarańczowe pole to moc pobierana z sieci, niebieska linia – obroty sprężarki. Krótkie zapady mocy w trakcie cyklu to zwykle odszranianie.</p></div>
   <p><b>Lekcja z tej samej nocy:</b> po zmianie przesunięcia krzywej w aplikacji w chmurze sterownik po cichu wyłączył krzywą grzewczą. Przez 8 godzin pompa grzała ze stałą temperaturą 37 °C, a dom przy −5 °C nie dogrzewał się w pełni. Od tej pory po każdej zmianie w chmurze sprawdzamy pierwszy ekran ustawień ogrzewania w hydroboksie.</p>
   <p><b>Dlaczego nie zwężamy histerezy, żeby woda w zbiorniku była chłodniejsza?</b> Obniżenie temperatury zatrzymania o 1 K poprawiłoby COP tylko o ok. 1–1,5 %, a zbiornik mieściłby o ok. 20 % mniej ciepła na cykl – czyli o ok. 25 % więcej startów, a każdy start to znowu rozpędzanie sprężarki. Ciekawe, że według tabeli producenta (niżej) w mrozie COP prawie nie zależy od obrotów: przy −7 °C i wodzie 35 °C to ok. 3,0 przy 36 Hz i 3,4 przy 76 Hz. Najwięcej daje niższa temperatura wody – dlatego następne kroki dotyczą zbiornika i wężownicy, a nie samych obrotów.</p>
-  <h4 class="sdl-bil-h" id="jaka-pompa">Jaka pompa wystarczyłaby temu domowi?</h4>
+  <h3 class="sdl-bil-h" id="jaka-pompa">Jaka pompa wystarczyłaby temu domowi?</h3>
   <p>Z pomiarów wychodzi, że dom traci ok. 97 W na każdy stopień różnicy między wnętrzem (20 °C) a temperaturą na zewnątrz – doba przy −1 °C to ok. 49 kWh ciepła. Przy −5,8 °C to ok. 2,5 kW, przy −17 °C ok. 3,6 kW, czyli tyle, ile pokazało obliczenie projektowe (OZC: 3,4–3,6 kW).</p>
   <?php echo sdl_heiko_moce_html(); ?>
   <p><b>Co z tej tabeli wynika:</b> nawet na najniższych obrotach (36 Hz) pompa daje przy +2 °C ok. 6,3 kW, a dom potrzebuje wtedy niecałe 2 kW – dlatego przez większość zimy musi pracować cyklami i ładować zbiornik. Dopiero przy ok. −15 °C najniższe obroty (3,4 kW) zrównują się z potrzebami domu i pompa mogłaby pracować bez przerwy. Druga rzecz: przy tej samej temperaturze powietrza woda 55 °C zamiast 35 °C obniża COP mniej więcej o połowę – stąd cała walka o niską temperaturę w zbiorniku.</p>

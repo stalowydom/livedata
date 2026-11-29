@@ -5,7 +5,8 @@
     { sel: '.sdl-grzalki', id: 'r-grzalki', name: 'Grzałki kontra pompa ciepła', sub: 'Rok 2025 na grzałkach – i co zmieniła pompa', key: 'rok 2025' },
     { sel: '.sdl-cop:not(.sdl-cop-m)', id: 'r-cop', name: 'COP: laboratorium kontra prawdziwa instalacja', sub: 'Skąd katalogowe 4,5 i dlaczego w domu wychodzi mniej', key: 'katalog' },
     { sel: '.sdl-cop-m', id: 'r-cop-pomiar', name: 'COP zmierzony: bufor jako ciepłomierz', sub: 'Każdy cykl pracy policzony z bilansu zbiornika', key: 'ok. 2,65 przy 0 °C' },
-    { sel: '.sdl-plan', id: 'r-laboratorium', name: 'Laboratorium: ciepła woda, ogrzewanie i plan', sub: 'Kalibracja, krzywa grzewcza, zawór mieszający, regulator', key: 'krok 1: obserwujemy' }
+    { sel: '.sdl-plan', id: 'r-laboratorium', name: 'Laboratorium: ciepła woda, ogrzewanie i plan', sub: 'Kalibracja, krzywa grzewcza, zawór mieszający, regulator', key: 'krok 1: obserwujemy' },
+    { sel: '.sdl-prow-ch', id: 'r-prowadzenie', name: 'Prowadzenie pompy i dobór mocy', sub: 'Jak sterownik prowadzi sprężarkę, ile ciepła daje pompa i jaka wystarczyłaby temu domowi', key: 'tabela mocy' }
   ];
   function topOffset() {
     var h = document.querySelector('.et-l--header, #main-header, header');
