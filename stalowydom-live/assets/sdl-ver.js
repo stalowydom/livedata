@@ -63,7 +63,7 @@
   function start() {
     document.querySelectorAll('.sdl-ver[data-sdl-ver]').forEach(init);
     var h = location.hash.slice(1);
-    if (h && /^[A-Za-z][A-Za-z0-9_-]*$/.test(h)) setTimeout(function () { var t = find(h); if (t && (t.closest('.sdl-demo-hide') || !document.getElementById(h))) goTo(h); }, 600);
+    if (h && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(h)) setTimeout(function () { var t = find(h); if (t && (t.closest('.sdl-demo-hide') || !document.getElementById(h))) goTo(h); }, 600);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
