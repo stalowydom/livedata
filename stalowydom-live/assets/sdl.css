@@ -216,3 +216,22 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 @media (max-width:760px){.sdl-demo-box{width:92%}}
 .sdl-sub-h{font-size:16px;font-weight:600;color:var(--sdl-text,#e6edf3);margin:18px 0 8px}
 .sdl-defrost [data-dl] .sdl-table td:not(:first-child),.sdl-defrost [data-dl] .sdl-table th:not(:first-child){text-align:right}
+.sdl-cap{background:var(--sdl-card);border-radius:10px;padding:18px;margin:14px 0}
+.sdl-cap>input{position:absolute;opacity:0;pointer-events:none}
+.sdl-cap-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.sdl-cap-title{color:#fff;font-weight:700;font-size:15px;text-transform:uppercase;letter-spacing:.03em}
+.sdl-cap .sdl-range label{display:inline-block;background:transparent;color:var(--sdl-muted);border:1px solid var(--sdl-line);padding:4px 12px;font-size:13px;cursor:pointer;margin-left:-1px}
+.sdl-cap .sdl-range label:first-child{border-radius:6px 0 0 6px}.sdl-cap .sdl-range label:last-child{border-radius:0 6px 6px 0}
+#sdl-cap-35:checked~.sdl-cap-head label[for=sdl-cap-35],#sdl-cap-55:checked~.sdl-cap-head label[for=sdl-cap-55]{background:var(--sdl-accent);border-color:var(--sdl-accent);color:#fff}
+#sdl-cap-35:focus-visible~.sdl-cap-head label[for=sdl-cap-35],#sdl-cap-55:focus-visible~.sdl-cap-head label[for=sdl-cap-55]{outline:2px solid #fff;outline-offset:2px}
+.sdl-cap-tbl{display:none}#sdl-cap-35:checked~.sdl-cap-w35,#sdl-cap-55:checked~.sdl-cap-w55{display:block}
+.sdl-cap table{width:100%;border-collapse:separate;border-spacing:4px}
+.sdl-cap th,.sdl-cap td{text-align:center;padding:8px 6px;border:0;border-radius:6px;font-variant-numeric:tabular-nums}
+.sdl-cap thead th{color:var(--sdl-muted);font-size:12px;font-weight:600;text-transform:none;background:transparent}
+.sdl-cap tbody th{color:#fff;font-weight:700;background:#1a222a;white-space:nowrap}
+.sdl-cap td{color:#fff;font-size:13px;line-height:1.25}
+.sdl-cap td b{font-size:17px}
+.sdl-cap td span{display:block;font-size:11px;color:rgba(255,255,255,.75);margin-top:2px}
+.sdl-cap td.sdl-cap-na{color:var(--sdl-muted);background:#1f2831}
+.sdl-cap td.sdl-cap-need{background:#16324a;border:1px solid #2f6b99}
+@media (max-width:700px){.sdl-cap{padding:12px}.sdl-cap th,.sdl-cap td{padding:6px 3px}.sdl-cap td b{font-size:14px}.sdl-cap td span{font-size:10px}}

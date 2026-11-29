@@ -1219,6 +1219,52 @@ function sdl_cop_catalog() {
     ];
 }
 
+/* Heiko Thermal 15 – wydajność grzewcza z instrukcji montażu (2023), str. 26–27: [kW ciepła, kW prądu] */
+function sdl_heiko_moce() {
+    return [
+        'w35' => [
+            12 => [36 => [8.456, 1.380], 49 => [11.328, 1.928], 55 => [12.706, 2.196], 66 => [15.327, 2.706]],
+            7  => [36 => [7.345, 1.538], 49 => [10.224, 1.975], 55 => [11.548, 2.251], 66 => [13.661, 2.801], 76 => [15.516, 3.297]],
+            2  => [36 => [6.276, 1.436], 49 => [8.942, 2.001], 55 => [10.155, 2.280], 66 => [11.914, 2.778], 76 => [13.829, 3.271]],
+            -7 => [36 => [4.477, 1.498], 49 => [6.479, 2.047], 55 => [7.375, 2.288], 66 => [8.981, 2.730], 76 => [10.570, 3.150]],
+            -15 => [36 => [3.385, 1.493], 49 => [4.791, 1.910], 55 => [5.448, 2.147], 66 => [6.752, 2.602], 76 => [8.026, 3.022]],
+        ],
+        'w55' => [
+            12 => [36 => [6.380, 2.245], 49 => [9.555, 3.062], 55 => [10.519, 3.446], 66 => [12.550, 4.129]],
+            7  => [36 => [5.317, 2.249], 49 => [8.388, 3.066], 55 => [9.396, 3.429], 66 => [11.063, 4.100], 76 => [12.916, 4.804]],
+            2  => [36 => [4.450, 2.193], 49 => [6.987, 3.047], 55 => [8.202, 3.373], 66 => [9.600, 4.133], 76 => [11.552, 4.819]],
+            -7 => [36 => [3.238, 2.097], 49 => [4.799, 2.833], 55 => [5.587, 3.247], 66 => [6.985, 3.868], 76 => [8.367, 4.537]],
+            -15 => [36 => [2.065, 2.062], 49 => [3.396, 2.687], 55 => [4.009, 3.022], 66 => [5.360, 3.690], 76 => [6.233, 4.253]],
+        ],
+    ];
+}
+
+function sdl_heiko_moce_html() {
+    $D = sdl_heiko_moce(); $hz = [36, 49, 55, 66, 76];
+    $need = function ($t) { return max(0, 0.097 * (20 - $t)); };   /* strata domu ok. 97 W/K */
+    $out = '<div class="sdl-cap"><input type="radio" name="sdl-cap-w" id="sdl-cap-35" checked><input type="radio" name="sdl-cap-w" id="sdl-cap-55">'
+         . '<div class="sdl-cap-head"><span class="sdl-cap-title">Heiko Thermal 15 – ile ciepła daje przy różnych temperaturach</span>'
+         . '<span class="sdl-range"><label for="sdl-cap-35">woda 35 °C</label><label for="sdl-cap-55">woda 55 °C</label></span></div>';
+    foreach ($D as $w => $rows) {
+        $out .= '<div class="sdl-cap-tbl sdl-cap-' . $w . '"><div class="sdl-table-wrap"><table class="sdl-table"><caption class="sdl-sr">Wydajność grzewcza Heiko Thermal 15 przy wodzie ' . ($w === 'w35' ? '35' : '55') . ' °C: moc grzewcza w kW i COP dla częstotliwości sprężarki</caption><thead><tr><th scope="col">Na zewnątrz</th>';
+        foreach ($hz as $h) $out .= '<th scope="col">' . $h . ' Hz</th>';
+        $out .= '<th scope="col">Dom potrzebuje</th></tr></thead><tbody>';
+        foreach ($rows as $t => $r) {
+            $n = $need($t);
+            $out .= '<tr><th scope="row">' . ($t > 0 ? '+' : ($t < 0 ? '−' : '')) . abs($t) . ' °C</th>';
+            foreach ($hz as $h) {
+                if (!isset($r[$h])) { $out .= '<td class="sdl-cap-na">–</td>'; continue; }
+                [$q, $p] = $r[$h]; $cop = $q / $p; $a = round(0.12 + 0.55 * min(1, $q / 15.5), 2);
+                $out .= '<td style="background:rgba(249,115,22,' . $a . ')"><b>' . sdl_num($q, 1) . '</b> kW<span>COP ' . sdl_num($cop, 1) . '</span></td>';
+            }
+            $out .= '<td class="sdl-cap-need"><b>' . sdl_num($n, 1) . '</b> kW</td></tr>';
+        }
+        $out .= '</tbody></table></div></div>';
+    }
+    $out .= '<p class="sdl-note">Źródło: instrukcja montażu Heiko Thermal (2023), tabele wydajności grzewczej modelu Thermal 15 (str. 26–27); COP = moc grzewcza ÷ moc pobierana. Przy +12 °C producent nie podaje 76 Hz. „Dom potrzebuje” – nasze pomiary: ok. 97 W na każdy stopień różnicy między 20 °C w domu a temperaturą na zewnątrz.</p></div>';
+    return $out;
+}
+
 function sdl_cop_detect() {
     global $wpdb; $t = sdl_table();
     $last = $wpdb->get_var("SELECT MAX(ts) FROM $t WHERE device='heiko_cop' AND metric='cop'");
@@ -1763,13 +1809,16 @@ add_shortcode('sdl_plan', function () {
     <li><b>Redukcja obrotów od różnicy temperatur (u nas 6 K)</b> – moment wrzucenia wyższego biegu: gdy do temperatury zatrzymania zostaje mniej niż 6 K, sprężarka zwalnia.</li>
     <li><b>Regulator z prognozą pogody</b> (krok 4) – patrzenie daleko przed maskę zamiast hamowania w ostatniej chwili.</li>
   </ul>
-  <p><b>Jeden cykl z nocy 29.11.2026, −5,8 °C na zewnątrz:</b> sprężarka ruszyła o 2:07 na 55 Hz, po podniesieniu zadanej rozpędziła się do 66 Hz i ok. 3 kW, potem zwalniała, aż na końcu jechała 48 Hz i ok. 2,5 kW. W połowie cyklu przyszło odszranianie – ok. 3 minuty, w których pompa na chwilę odwraca obieg i oddaje ciepło ze zbiornika do parownika, żeby stopić szron (wstępnie ok. 0,2–0,3 kWh, kilka procent ciepła z cyklu). Cały cykl trwał 48 minut i zużył 2,1 kWh prądu, a zbiornik nie został przegrzany – pompa stanęła, gdy dół zbiornika miał ok. 39 °C.</p>
+  <p><b>Noc i przedpołudnie 29.11.2026 (−2…−6 °C na zewnątrz):</b> siedem cykli grzania po 44–56 minut, z przerwami 44–77 minut – ok. 0,6 startu na godzinę. Każdy cykl wygląda podobnie: start na 55 Hz, rozpędzenie do 61 Hz i ok. 2,7 kW, a pod koniec zwalnianie do 30–50 Hz. Jeden cykl zużywa ok. 1,9–2,4 kWh prądu. Prawie w każdym cyklu przychodzi odszranianie: pompa na ok. minutę odwraca obieg i oddaje trochę ciepła ze zbiornika do parownika, żeby stopić szron. Z różnicy temperatur na wymienniku pompy wychodzi ok. 0,05–0,1 kWh na jedno odszronienie, czyli 1–2 % ciepła z cyklu – więcej kosztują kilka minut, w których pompa nie grzeje.</p>
+  <p>Zmierzony COP (zbiornik jako ciepłomierz) wyszedł w tych cyklach ok. 2,0–2,35. To mniej niż w katalogu (tabela niżej) i wiemy dlaczego: woda w zbiorniku ma 36–42 °C, a nie 35 °C (wymaga tego wężownica mat), sprężarka jedzie 61 Hz zamiast 49 Hz, a w naszym liczniku są też pompa obiegowa i automatyka. Woda za zaworem mieszającym była poniżej zadanej o więcej niż 0,5 K przez 39 % czasu – przed zmianami nastaw przez 43–52 %, a średni niedobór spadł z ok. 2 K do 0,5 K.</p>
   <div class="sdl-card sdl-prow"><div class="sdl-canvas sdl-chart-tall"><canvas data-prow="chart" role="img" aria-label="Wykres z ostatnich 12 godzin: moc pobierana przez pompę ciepła w kilowatach i częstotliwość sprężarki w hercach"></canvas></div>
   <p class="sdl-note">Ostatnie 12 godzin, odczyty co 5 minut. Pomarańczowe pole to moc pobierana z sieci, niebieska linia – obroty sprężarki. Krótkie zapady mocy w trakcie cyklu to zwykle odszranianie.</p></div>
   <p><b>Lekcja z tej samej nocy:</b> po zmianie przesunięcia krzywej w aplikacji w chmurze sterownik po cichu wyłączył krzywą grzewczą. Przez 8 godzin pompa grzała ze stałą temperaturą 37 °C, a dom przy −5 °C nie dogrzewał się w pełni. Od tej pory po każdej zmianie w chmurze sprawdzamy pierwszy ekran ustawień ogrzewania w hydroboksie.</p>
   <p><b>Dlaczego nie zwężamy histerezy, żeby woda w zbiorniku była chłodniejsza?</b> Obniżenie temperatury zatrzymania o 1 K poprawiłoby COP tylko o ok. 1–1,5 %, a zbiornik mieściłby o ok. 20 % mniej ciepła na cykl – czyli o ok. 25 % więcej startów, a każdy start to znowu rozpędzanie sprężarki. Więcej daje niższa prędkość sprężarki: przy 66 Hz sprężarka pracuje mniej sprawnie niż przy 45–50 Hz. Dlatego następny krok to wcześniejsza redukcja obrotów.</p>
   <h4 class="sdl-bil-h" id="jaka-pompa">Jaka pompa wystarczyłaby temu domowi?</h4>
   <p>Z pomiarów wychodzi, że dom traci ok. 97 W na każdy stopień różnicy między wnętrzem (20 °C) a temperaturą na zewnątrz – doba przy −1 °C to ok. 49 kWh ciepła. Przy −5,8 °C to ok. 2,5 kW, przy −17 °C ok. 3,6 kW, czyli tyle, ile pokazało obliczenie projektowe (OZC: 3,4–3,6 kW).</p>
+  <?php echo sdl_heiko_moce_html(); ?>
+  <p><b>Co z tej tabeli wynika:</b> nawet na najniższych obrotach (36 Hz) pompa daje przy +2 °C ok. 6,3 kW, a dom potrzebuje wtedy niecałe 2 kW – dlatego przez większość zimy musi pracować cyklami i ładować zbiornik. Dopiero przy ok. −15 °C najniższe obroty (3,4 kW) zrównują się z potrzebami domu i pompa mogłaby pracować bez przerwy. Druga rzecz: przy tej samej temperaturze powietrza woda 55 °C zamiast 35 °C obniża COP mniej więcej o połowę – stąd cała walka o niską temperaturę w zbiorniku.</p>
   <p>Pompa dobrana idealnie pracowałaby przy −6 °C bez przerwy, biorąc ok. 750–850 W (COP ok. 3–3,3). Nasza pompa o mocy nominalnej 15 kW bierze średnio ok. 0,9–1,1 kW, bo pracuje cyklami po 2–3 kWh co 2–2,5 godziny. Przewymiarowanie kosztuje więc ok. 20–30 % – głównie przez wysokie obroty na początku cykli i wyższą temperaturę w zbiorniku (wymaga jej wężownica mat), a nie przez same starty.</p>
   <table class="sdl-table"><thead><tr><th>Na zewnątrz</th><th>Potrzeby domu</th><th>Pompa nominalnie 5 kW*</th><th>Pompa nominalnie 4 kW*</th></tr></thead><tbody>
     <tr><td>−5 °C</td><td>ok. 2,4 kW</td><td>ok. 4,5 kW – z zapasem</td><td>ok. 3,6 kW – z zapasem</td></tr>
