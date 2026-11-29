@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.57.3
+Version: 1.57.4
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.57.3');
+define('SDL_VER', '1.57.4');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1828,7 +1828,7 @@ add_shortcode('sdl_plan', function () {
     <tr><td>−17 °C</td><td>ok. 3,6 kW</td><td>ok. 3,6–3,8 kW – granica</td><td>za mało</td></tr>
   </tbody></table>
   <p class="sdl-note">* moc nominalna przy +7 °C i wodzie 35 °C; wartości w mrozie to typowe spadki wydajności – dla konkretnego modelu trzeba sprawdzić tabele producenta.</p>
-  <p>Pompa 5 kW dałaby więc radę bez grzałek mniej więcej do −15…−17 °C, a 4 kW do ok. −10…−12 °C. Zapas zjadają jeszcze ciepła woda (ok. godziny dziennie, gdy pompa nie grzeje domu) i odszranianie (w wilgotny mróz 5–10 % czasu). Najzimniejsze godziny przetrzymują zbiornik 700 l i bezwładność mat w suficie.</p>
+  <p>Pompa 5 kW dałaby więc radę bez grzałek mniej więcej do −15…−17 °C, a 4 kW do ok. −10…−12 °C. Zapas zjadają jeszcze ciepła woda (ok. godziny dziennie, gdy pompa nie grzeje domu) i odszranianie (w wilgotny mróz 5–10 % czasu). Najzimniejsze godziny przetrzymuje zbiornik 700 l (ok. 0,7 kWh na każdy stopień jego temperatury) i dobra izolacja domu. Same maty w suficie mają małą bezwładność – kapilary pod cienką warstwą tynku reagują w kilkanaście minut, a nie godzinami jak podłogówka w wylewce – więc zapasu ciepła trzeba szukać w zbiorniku, nie w suficie.</p>
   <p>Skąd więc 15 kW? Z planu: do domu dojdzie garaż z kolejnych czterech kontenerów. Zapotrzebowanie mniej więcej się podwoi (przy −17 °C ok. 7 kW, mniej, jeśli garaż będzie chłodniejszy), a wtedy pompa trafi w swój zakres – w mróz będzie pracować długo na średnich obrotach. Razem z osobnym zbiornikiem do ogrzewania z planu rozwojowego zniknie też strata na wężownicy.</p>
 </div>
 <?php
