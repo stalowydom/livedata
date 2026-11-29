@@ -236,3 +236,5 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 .sdl-cap td.sdl-cap-need{background:#16324a;border:1px solid #2f6b99}
 @media (max-width:700px){.sdl-cap{padding:12px}.sdl-cap th,.sdl-cap td{padding:6px 3px}.sdl-cap td b{font-size:14px}.sdl-cap td span{font-size:10px}}
 .sdl-cap td{white-space:normal}.sdl-cap thead th{white-space:normal;letter-spacing:0}
+@media (max-width:600px){.sdl-cap tr>*:nth-child(3),.sdl-cap tr>*:nth-child(4),.sdl-cap tr>*:nth-child(6){display:none}.sdl-cap tbody th{font-size:12px;padding:6px 2px}.sdl-cap table{border-spacing:3px}.sdl-cap-mob{display:block}}
+.sdl-cap-mob{display:none;font-size:12px;color:var(--sdl-muted);margin:6px 0 0}

@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.57.2
+Version: 1.57.3
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.57.2');
+define('SDL_VER', '1.57.3');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1261,6 +1261,7 @@ function sdl_heiko_moce_html() {
         }
         $out .= '</tbody></table></div></div>';
     }
+    $out .= '<p class="sdl-cap-mob">Na telefonie widać kolumny 36 i 66 Hz – obróć telefon poziomo, żeby zobaczyć wszystkie.</p>';
     $out .= '<p class="sdl-note">Źródło: instrukcja montażu Heiko Thermal (2023), tabele wydajności grzewczej modelu Thermal 15 (str. 26–27); COP = moc grzewcza ÷ moc pobierana. Przy +12 °C producent nie podaje 76 Hz. „Dom potrzebuje” – nasze pomiary: ok. 97 W na każdy stopień różnicy między 20 °C w domu a temperaturą na zewnątrz.</p></div>';
     return $out;
 }
