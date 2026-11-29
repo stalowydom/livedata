@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.59.2
+Version: 1.59.3
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.59.2');
+define('SDL_VER', '1.59.3');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1831,7 +1831,7 @@ add_shortcode('sdl_prowadzenie', function () {
   <p>Z pomiarów wychodzi, że dom traci ok. 97 W na każdy stopień różnicy między wnętrzem (20 °C) a temperaturą na zewnątrz – doba przy −1 °C to ok. 49 kWh ciepła. Przy −5,8 °C to ok. 2,5 kW, przy −17 °C ok. 3,6 kW, czyli tyle, ile pokazało obliczenie projektowe (OZC: 3,4–3,6 kW).</p>
   <?php echo sdl_heiko_moce_html(); ?>
   <p><b>Co z tej tabeli wynika:</b> nawet na najniższych obrotach (36 Hz) pompa daje przy +2 °C ok. 6,3 kW, a dom potrzebuje wtedy niecałe 2 kW – dlatego przez większość zimy musi pracować cyklami i ładować zbiornik. Dopiero przy ok. −15 °C najniższe obroty (3,4 kW) zrównują się z potrzebami domu i pompa mogłaby pracować bez przerwy. Druga rzecz: przy tej samej temperaturze powietrza woda 55 °C zamiast 35 °C obniża COP mniej więcej o połowę – stąd cała walka o niską temperaturę w zbiorniku.</p>
-  <p>Pompa dobrana idealnie pracowałaby przy −6 °C bez przerwy, biorąc ok. 750–850 W (COP ok. 3–3,3). Nasza pompa o mocy nominalnej 15 kW bierze w takich warunkach średnio ok. 1,3 kW – pomiar z 29.11.2026: siedem cykli po ok. 2 kWh w ciągu 11 godzin przy −2…−6 °C. Idealnie dobrana pompa zużyłaby więc ok. 35–40 % mniej prądu. Różnica bierze się głównie przez wyższą temperaturę w zbiorniku, której wymaga wężownica mat, oraz przez cykle: rozruch, odszranianie i pompę obiegową pracującą także w postoju.</p>
+  <p>Pompa dobrana idealnie pracowałaby przy −6 °C bez przerwy, biorąc ok. 750–850 W (COP ok. 3–3,3). Nasza pompa o mocy nominalnej 15 kW bierze w takich warunkach średnio ok. 1,3 kW – pomiar z 29.11.2026: siedem cykli po ok. 2 kWh w ciągu 11 godzin przy −2…−6 °C. Idealnie dobrana pompa zużyłaby więc ok. 35–40 % mniej prądu. Różnica bierze się głównie z wyższej temperatury w zbiorniku, której wymaga wężownica mat, oraz z pracy cyklami: rozruchów, odszraniania i pompy obiegowej pracującej także w postoju.</p>
   <table class="sdl-table"><thead><tr><th>Na zewnątrz</th><th>Potrzeby domu</th><th>Pompa nominalnie 5 kW*</th><th>Pompa nominalnie 4 kW*</th></tr></thead><tbody>
     <tr><td>−5 °C</td><td>ok. 2,4 kW</td><td>ok. 4,5 kW – z zapasem</td><td>ok. 3,6 kW – z zapasem</td></tr>
     <tr><td>−10 °C</td><td>ok. 2,9 kW</td><td>ok. 4,2 kW</td><td>ok. 3,3 kW – na styk</td></tr>
