@@ -244,3 +244,4 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 .sdl-flash{animation:sdl-flash-k 2s ease-out;border-radius:6px}
 @media (prefers-reduced-motion:reduce){.sdl-flash{animation:none}}
 .sdl-bufsvg{background:var(--sdl-card);border-radius:10px;padding:14px;margin:14px 0;overflow-x:auto}.sdl-bufsvg svg{display:block;width:100%;min-width:560px;max-width:760px;height:auto;margin:0 auto}
+.sdl-trend{font-size:13px;font-weight:700;margin-left:4px;white-space:nowrap;vertical-align:middle}.sdl-trend small{font-size:11px;font-weight:500}.sdl-trend.is-up{color:#ff9830}.sdl-trend.is-down{color:#6ee79a}.sdl-trend.is-neutral{color:#9aa7b4}

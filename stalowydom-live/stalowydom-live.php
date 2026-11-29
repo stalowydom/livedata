@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.61.0
+Version: 1.62.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.61.0');
+define('SDL_VER', '1.62.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -272,7 +272,7 @@ function sdl_latest(WP_REST_Request $r) {
                 $device, $mm, $off, $off));
             $out[$mm . '_yday'] = $yy !== null ? (int) round((float) $yy) : null;
         }
-        if ($device === 'heiko') $out = array_merge($out, sdl_heiko_totals());
+        if ($device === 'heiko') { $out = array_merge($out, sdl_heiko_totals()); $out['trend'] = sdl_heiko_trend($out); }
         return $out;
     }, 60);
 }
@@ -387,6 +387,40 @@ function sdl_heiko_totals() {
         'year_run_h' => round($yr, 1),
         'year_since' => $days ? array_key_first($days) : null,
     ];
+}
+
+/* Tendencje do kafelków /heiko/: dziś kontra wczoraj o tej samej porze, wczoraj kontra przedwczoraj na stopień,
+   tydzień kontra poprzedni tydzień, temperatura zewnętrzna teraz kontra 3 h temu. Pary [teraz, odniesienie]. */
+function sdl_heiko_trend($L) {
+    global $wpdb;
+    $t = sdl_table(); $tz = sdl_tz(); $now = time();
+    $at = function ($metric, $ts) use ($wpdb, $t) {
+        $v = $wpdb->get_var($wpdb->prepare(
+            "SELECT value FROM $t WHERE device='heiko' AND metric=%s AND ts <= %s AND ts > %s ORDER BY ts DESC LIMIT 1",
+            $metric, gmdate('Y-m-d H:i:s', $ts), gmdate('Y-m-d H:i:s', $ts - 1800)));
+        return $v === null ? null : (float) $v;
+    };
+    $tr = [];
+    $d0 = new DateTime('now', $tz);
+    $yStart = (new DateTime($d0->format('Y-m-d') . ' 00:00:00', $tz))->modify('-1 day')->getTimestamp();
+    /* zużycie: wczoraj od północy do tej samej godziny */
+    $eNowY = $at('energy_total', $now - 86400); $eY0 = $at('energy_total', $yStart + 600);
+    if ($eNowY !== null && $eY0 !== null && isset($L['today_kwh'])) $tr['today_kwh'] = [$L['today_kwh'], round(max(0, $eNowY - $eY0), 2)];
+    $v = $L['values'] ?? [];
+    $sy = $at('starts', $now - 86400); if ($sy !== null && isset($v['starts'])) $tr['starts'] = [$v['starts'], $sy];
+    $ry = $at('run_h', $now - 86400);  if ($ry !== null && isset($v['run_h'])) $tr['run_h'] = [$v['run_h'], $ry];
+    $o3 = $at('outdoor', $now - 10800); if ($o3 !== null && isset($v['outdoor'])) $tr['outdoor'] = [$v['outdoor'], $o3];
+    /* wczoraj kontra przedwczoraj: kWh na stopień (20 °C − śr. temp. zewn.) */
+    $days = sdl_heiko_days((clone $d0)->modify('-16 day')->format('Y-m-d'));
+    $kpd = function ($d) use ($days) { $x = $days[$d] ?? null; if (!$x || !isset($x['kwh'], $x['tout']) || $x['tout'] > 15) return null; return $x['kwh'] / (20 - $x['tout']); };
+    $dy = (clone $d0)->modify('-1 day')->format('Y-m-d'); $dp = (clone $d0)->modify('-2 day')->format('Y-m-d');
+    $a = $kpd($dy); $b = $kpd($dp);
+    if ($a !== null && $b !== null) $tr['yday_kpd'] = [round($a, 3), round($b, 3), $days[$dy]['tout'], $days[$dp]['tout']];
+    /* starty na dobę: ten tydzień kontra poprzedni */
+    $mon = (clone $d0)->modify('monday this week'); $pm = (clone $mon)->modify('-7 day'); $s = 0; $n = 0;
+    for ($i = 0; $i < 7; $i++) { $d = (clone $pm)->modify("+$i day")->format('Y-m-d'); if (isset($days[$d]['starts'])) { $s += $days[$d]['starts']; $n++; } }
+    if ($n >= 5 && isset($L['starts_week_avg'])) $tr['st_week'] = [$L['starts_week_avg'], round($s / $n, 1)];
+    return $tr;
 }
 
 /* ---------- dane po stronie serwera: dla czytników ekranu, wyszukiwarek i agentów AI (wygląd bez zmian) ---------- */
@@ -552,18 +586,18 @@ add_shortcode('sdl_heiko', function ($atts) {
   <div class="sdl-status"><span class="sdl-dot"></span><span class="sdl-status-text">Ładowanie danych…</span></div>
 
   <div class="sdl-kpis sdl-kpis-5">
-    <div class="sdl-kpi"><div class="sdl-kpi-label">Zużycie dziś</div><div class="sdl-kpi-val"><span data-k="today">–</span> <small>kWh</small></div><div class="sdl-kpi-sub" data-k="today_split"></div></div>
-    <div class="sdl-kpi"><div class="sdl-kpi-label">Wczoraj</div><div class="sdl-kpi-val"><span data-k="yesterday">–</span> <small>kWh</small></div><div class="sdl-kpi-sub" data-k="yesterday_split"></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Zużycie dziś</div><div class="sdl-kpi-val"><span data-k="today">–</span> <small>kWh</small> <span class="sdl-trend" data-t="today_kwh"></span></div><div class="sdl-kpi-sub" data-k="today_split"></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Wczoraj</div><div class="sdl-kpi-val"><span data-k="yesterday">–</span> <small>kWh</small> <span class="sdl-trend" data-t="yday_kpd"></span></div><div class="sdl-kpi-sub" data-k="yesterday_split"></div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Moc teraz</div><div class="sdl-kpi-val"><span data-k="power">–</span> <small data-k="power_unit">W</small></div></div>
     <div class="sdl-kpi" title="Energia pobrana, gdy sprężarka stoi: elektronika (ok. 12 W) i okresowe włączenia pompy obiegowej (ok. 109 W)."><div class="sdl-kpi-label">Czuwanie dziś</div><div class="sdl-kpi-val"><span data-k="standby">–</span> <small data-k="standby_unit">Wh</small></div><div class="sdl-kpi-sub">starty pompy obiegowej: <span data-k="circ">–</span></div></div>
-    <div class="sdl-kpi"><div class="sdl-kpi-label">Na zewnątrz</div><div class="sdl-kpi-val"><span data-k="outdoor">–</span> <small>°C</small></div><div class="sdl-kpi-sub" data-k="feels" title="Temperatura odczuwalna z uwzględnieniem wiatru (wzór wind chill). Wiatr: prognoza met.no dla naszej okolicy."></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Na zewnątrz</div><div class="sdl-kpi-val"><span data-k="outdoor">–</span> <small>°C</small> <span class="sdl-trend" data-t="outdoor"></span></div><div class="sdl-kpi-sub" data-k="feels" title="Temperatura odczuwalna z uwzględnieniem wiatru (wzór wind chill). Wiatr: prognoza met.no dla naszej okolicy."></div></div>
   </div>
   <div class="sdl-kpis sdl-kpis-5">
-    <div class="sdl-kpi"><div class="sdl-kpi-label">Starty dziś</div><div class="sdl-kpi-val"><span data-k="st_today">–</span></div><div class="sdl-kpi-sub" data-k="st_today_sub"></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Starty dziś</div><div class="sdl-kpi-val"><span data-k="st_today">–</span> <span class="sdl-trend" data-t="starts"></span></div><div class="sdl-kpi-sub" data-k="st_today_sub"></div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Starty wczoraj</div><div class="sdl-kpi-val"><span data-k="st_yday">–</span></div><div class="sdl-kpi-sub" data-k="st_yday_sub"></div></div>
-    <div class="sdl-kpi"><div class="sdl-kpi-label">Starty – ten tydzień</div><div class="sdl-kpi-val"><span data-k="st_week">–</span> <small>/ dobę</small></div><div class="sdl-kpi-sub">średnio od poniedziałku</div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Starty – ten tydzień</div><div class="sdl-kpi-val"><span data-k="st_week">–</span> <small>/ dobę</small> <span class="sdl-trend" data-t="st_week"></span></div><div class="sdl-kpi-sub">średnio od poniedziałku</div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Starty – ten miesiąc</div><div class="sdl-kpi-val"><span data-k="st_month">–</span> <small>/ dobę</small></div><div class="sdl-kpi-sub">średnio od 1. dnia miesiąca</div></div>
-    <div class="sdl-kpi" title="Suma czasu, w którym sprężarka pracowała od północy (wg poboru mocy)."><div class="sdl-kpi-label">Praca sprężarki dziś</div><div class="sdl-kpi-val" data-k="run">–</div></div>
+    <div class="sdl-kpi" title="Suma czasu, w którym sprężarka pracowała od północy (wg poboru mocy)."><div class="sdl-kpi-label">Praca sprężarki dziś</div><div class="sdl-kpi-val"><span data-k="run">–</span> <span class="sdl-trend" data-t="run_h"></span></div></div>
   </div>
   <div class="sdl-kpis sdl-kpis-5">
     <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label" data-k="m0_name">Ten miesiąc (do dziś)</div><div class="sdl-kpi-val"><span data-k="m0">–</span> <small>kWh</small></div><div class="sdl-kpi-sub" data-k="m0_sub"></div></div>

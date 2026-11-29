@@ -157,6 +157,32 @@
           setK('feels', 'odczuwalna ' + nf(fl, 1) + ' °C · wiatr ' + nf(v.wind, 0) + ' km/h');
         }
         setK('st_week', nf(d.starts_week_avg, 1));
+        /* tendencje: strzałka tylko przy wyraźnej zmianie; kolor wg znaczenia (więcej prądu/startów = pomarańczowy) */
+        var TR = d.trend || {};
+        var arrow = function (key, html, cls, tip) { var el = $('[data-t="' + key + '"]'); if (!el) return; el.innerHTML = html || ''; el.className = 'sdl-trend' + (cls ? ' ' + cls : ''); if (tip) el.title = tip; else el.removeAttribute('title'); };
+        var pct = function (a, b) { return b ? (a - b) / b * 100 : null; };
+        var rel = function (key, pair, thr, unit, dec, label) {
+          if (!pair || pair[0] == null || pair[1] == null) return arrow(key, '');
+          var p = pct(pair[0], pair[1]); if (p == null || Math.abs(p) < thr) return arrow(key, '');
+          arrow(key, (p > 0 ? '▲ ' : '▼ ') + nf(Math.abs(p), 0) + ' %', p > 0 ? 'is-up' : 'is-down', label + nf(pair[1], dec) + (unit ? ' ' + unit : ''));
+        };
+        rel('today_kwh', TR.today_kwh, 5, 'kWh', 1, 'Wczoraj o tej porze: ');
+        rel('run_h', TR.run_h, 8, 'h', 1, 'Wczoraj o tej porze: ');
+        rel('st_week', TR.st_week, 10, 'startu na dobę', 1, 'Poprzedni tydzień: ');
+        if (TR.starts && TR.starts[0] != null && TR.starts[1] != null && Math.abs(TR.starts[0] - TR.starts[1]) >= 2) {
+          var ds = TR.starts[0] - TR.starts[1];
+          arrow('starts', (ds > 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(ds)), ds > 0 ? 'is-up' : 'is-down', 'Wczoraj o tej porze: ' + nf(TR.starts[1], 0) + ' startów');
+        } else arrow('starts', '');
+        if (TR.yday_kpd) {
+          var pk = pct(TR.yday_kpd[0], TR.yday_kpd[1]);
+          if (pk != null && Math.abs(pk) >= 4) arrow('yday_kpd', (pk > 0 ? '▲ ' : '▼ ') + nf(Math.abs(pk), 0) + ' % <small>na stopień</small>', pk > 0 ? 'is-up' : 'is-down',
+            'Zużycie na stopień różnicy (20 °C − śr. temp. zewn.): wczoraj ' + nf(TR.yday_kpd[0], 2) + ' kWh/K przy ' + nf(TR.yday_kpd[2], 1) + ' °C, przedwczoraj ' + nf(TR.yday_kpd[1], 2) + ' kWh/K przy ' + nf(TR.yday_kpd[3], 1) + ' °C');
+          else arrow('yday_kpd', '');
+        }
+        if (TR.outdoor && TR.outdoor[0] != null && TR.outdoor[1] != null && Math.abs(TR.outdoor[0] - TR.outdoor[1]) >= 0.5) {
+          var dt = TR.outdoor[0] - TR.outdoor[1];
+          arrow('outdoor', (dt > 0 ? '▲ ' : '▼ ') + nf(Math.abs(dt), 1) + ' K <small>/ 3 h</small>', 'is-neutral', '3 godziny temu: ' + nf(TR.outdoor[1], 1) + ' °C');
+        } else arrow('outdoor', '');
         setK('st_month', nf(d.starts_month_avg, 1));
         (d.months || []).forEach(function (m, j) {
           var nm = new Date(m[0] + '-15T12:00:00').toLocaleDateString('pl-PL', { month: 'long' });
