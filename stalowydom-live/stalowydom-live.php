@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.57.1
+Version: 1.57.2
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.57.1');
+define('SDL_VER', '1.57.2');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1806,20 +1806,20 @@ add_shortcode('sdl_plan', function () {
   <ul>
     <li><b>Krzywa grzewcza</b> – jak szybko jedziemy: im zimniej na zewnątrz, tym cieplejszą wodę zadaje pompa.</li>
     <li><b>Histerezy</b> – długość odcinków między światłami: od jakiej temperatury zbiornika pompa rusza i przy jakiej staje.</li>
-    <li><b>Redukcja obrotów od różnicy temperatur (u nas 6 K)</b> – moment wrzucenia wyższego biegu: gdy do temperatury zatrzymania zostaje mniej niż 6 K, sprężarka zwalnia.</li>
+    <li><b>Redukcja obrotów od różnicy temperatur na skraplaczu (u nas 6 K)</b> – ogranicznik obrotów: gdy woda wychodząca z pompy jest o więcej niż 6 K cieplejsza od wracającej, sprężarka zwalnia. Przy naszym przepływie (ok. 0,9 m³/h) 6 K to ok. 6 kW ciepła – i właśnie to trzyma sprężarkę na 50–60 Hz.</li>
     <li><b>Regulator z prognozą pogody</b> (krok 4) – patrzenie daleko przed maskę zamiast hamowania w ostatniej chwili.</li>
   </ul>
-  <p><b>Noc i przedpołudnie 29.11.2026 (−2…−6 °C na zewnątrz):</b> siedem cykli grzania po 44–56 minut, z przerwami 44–77 minut – ok. 0,6 startu na godzinę. Każdy cykl wygląda podobnie: start na 55 Hz, rozpędzenie do 61 Hz i ok. 2,7 kW, a pod koniec zwalnianie do 30–50 Hz. Jeden cykl zużywa ok. 1,9–2,4 kWh prądu. Prawie w każdym cyklu przychodzi odszranianie: pompa na ok. minutę odwraca obieg i oddaje trochę ciepła ze zbiornika do parownika, żeby stopić szron. Z różnicy temperatur na wymienniku pompy wychodzi ok. 0,05–0,1 kWh na jedno odszronienie, czyli 1–2 % ciepła z cyklu – więcej kosztują kilka minut, w których pompa nie grzeje.</p>
-  <p>Zmierzony COP (zbiornik jako ciepłomierz) wyszedł w tych cyklach ok. 2,0–2,35. To mniej niż w katalogu (tabela niżej) i wiemy dlaczego: woda w zbiorniku ma 36–42 °C, a nie 35 °C (wymaga tego wężownica mat), sprężarka jedzie 61 Hz zamiast 49 Hz, a w naszym liczniku są też pompa obiegowa i automatyka. Woda za zaworem mieszającym była poniżej zadanej o więcej niż 0,5 K przez 39 % czasu – przed zmianami nastaw przez 43–52 %, a średni niedobór spadł z ok. 2 K do 0,5 K.</p>
+  <p><b>Noc i przedpołudnie 29.11.2026 (−2…−6 °C na zewnątrz):</b> siedem cykli grzania po 44–56 minut, z przerwami 44–77 minut – ok. 0,6 startu na godzinę. Każdy cykl wygląda podobnie: start na 55 Hz, rozpędzenie do 61 Hz i ok. 2,7 kW, potem 50–55 Hz przez większość cyklu – różnica temperatur na skraplaczu stoi wtedy przy 6 K, czyli przy ograniczniku. Jeden cykl zużywa ok. 1,9–2,4 kWh prądu. Prawie w każdym cyklu przychodzi odszranianie: pompa na ok. minutę odwraca obieg i oddaje trochę ciepła ze zbiornika do parownika, żeby stopić szron. Z różnicy temperatur na wymienniku pompy wychodzi ok. 0,05–0,1 kWh na jedno odszronienie, czyli 1–2 % ciepła z cyklu – więcej kosztują kilka minut, w których pompa nie grzeje.</p>
+  <p>Zmierzony COP (zbiornik jako ciepłomierz) wyszedł w tych cyklach ok. 2,0–2,35. To mniej niż w katalogu (tabela niżej) i wiemy dlaczego: woda w zbiorniku ma 36–42 °C, a nie 35 °C (wymaga tego wężownica mat), w naszym liczniku są też pompa obiegowa i automatyka, a tabela producenta nie uwzględnia rozruchów i odszraniania. Woda za zaworem mieszającym była poniżej zadanej o więcej niż 0,5 K przez 39 % czasu – przed zmianami nastaw przez 43–52 %, a średni niedobór spadł z ok. 2 K do 0,5 K.</p>
   <div class="sdl-card sdl-prow"><div class="sdl-canvas sdl-chart-tall"><canvas data-prow="chart" role="img" aria-label="Wykres z ostatnich 12 godzin: moc pobierana przez pompę ciepła w kilowatach i częstotliwość sprężarki w hercach"></canvas></div>
   <p class="sdl-note">Ostatnie 12 godzin, odczyty co 5 minut. Pomarańczowe pole to moc pobierana z sieci, niebieska linia – obroty sprężarki. Krótkie zapady mocy w trakcie cyklu to zwykle odszranianie.</p></div>
   <p><b>Lekcja z tej samej nocy:</b> po zmianie przesunięcia krzywej w aplikacji w chmurze sterownik po cichu wyłączył krzywą grzewczą. Przez 8 godzin pompa grzała ze stałą temperaturą 37 °C, a dom przy −5 °C nie dogrzewał się w pełni. Od tej pory po każdej zmianie w chmurze sprawdzamy pierwszy ekran ustawień ogrzewania w hydroboksie.</p>
-  <p><b>Dlaczego nie zwężamy histerezy, żeby woda w zbiorniku była chłodniejsza?</b> Obniżenie temperatury zatrzymania o 1 K poprawiłoby COP tylko o ok. 1–1,5 %, a zbiornik mieściłby o ok. 20 % mniej ciepła na cykl – czyli o ok. 25 % więcej startów, a każdy start to znowu rozpędzanie sprężarki. Więcej daje niższa prędkość sprężarki: przy 66 Hz sprężarka pracuje mniej sprawnie niż przy 45–50 Hz. Dlatego następny krok to wcześniejsza redukcja obrotów.</p>
+  <p><b>Dlaczego nie zwężamy histerezy, żeby woda w zbiorniku była chłodniejsza?</b> Obniżenie temperatury zatrzymania o 1 K poprawiłoby COP tylko o ok. 1–1,5 %, a zbiornik mieściłby o ok. 20 % mniej ciepła na cykl – czyli o ok. 25 % więcej startów, a każdy start to znowu rozpędzanie sprężarki. Ciekawe, że według tabeli producenta (niżej) w mrozie COP prawie nie zależy od obrotów: przy −7 °C i wodzie 35 °C to ok. 3,0 przy 36 Hz i 3,4 przy 76 Hz. Najwięcej daje niższa temperatura wody – dlatego następne kroki dotyczą zbiornika i wężownicy, a nie samych obrotów.</p>
   <h4 class="sdl-bil-h" id="jaka-pompa">Jaka pompa wystarczyłaby temu domowi?</h4>
   <p>Z pomiarów wychodzi, że dom traci ok. 97 W na każdy stopień różnicy między wnętrzem (20 °C) a temperaturą na zewnątrz – doba przy −1 °C to ok. 49 kWh ciepła. Przy −5,8 °C to ok. 2,5 kW, przy −17 °C ok. 3,6 kW, czyli tyle, ile pokazało obliczenie projektowe (OZC: 3,4–3,6 kW).</p>
   <?php echo sdl_heiko_moce_html(); ?>
   <p><b>Co z tej tabeli wynika:</b> nawet na najniższych obrotach (36 Hz) pompa daje przy +2 °C ok. 6,3 kW, a dom potrzebuje wtedy niecałe 2 kW – dlatego przez większość zimy musi pracować cyklami i ładować zbiornik. Dopiero przy ok. −15 °C najniższe obroty (3,4 kW) zrównują się z potrzebami domu i pompa mogłaby pracować bez przerwy. Druga rzecz: przy tej samej temperaturze powietrza woda 55 °C zamiast 35 °C obniża COP mniej więcej o połowę – stąd cała walka o niską temperaturę w zbiorniku.</p>
-  <p>Pompa dobrana idealnie pracowałaby przy −6 °C bez przerwy, biorąc ok. 750–850 W (COP ok. 3–3,3). Nasza pompa o mocy nominalnej 15 kW bierze średnio ok. 0,9–1,1 kW, bo pracuje cyklami po 2–3 kWh co 2–2,5 godziny. Przewymiarowanie kosztuje więc ok. 20–30 % – głównie przez wysokie obroty na początku cykli i wyższą temperaturę w zbiorniku (wymaga jej wężownica mat), a nie przez same starty.</p>
+  <p>Pompa dobrana idealnie pracowałaby przy −6 °C bez przerwy, biorąc ok. 750–850 W (COP ok. 3–3,3). Nasza pompa o mocy nominalnej 15 kW bierze średnio ok. 0,9–1,1 kW, bo pracuje cyklami po 2–3 kWh co 2–2,5 godziny. Różnica to ok. 20–30 % – głównie przez wyższą temperaturę w zbiorniku, której wymaga wężownica mat, oraz przez cykle: rozruch, odszranianie i pompę obiegową pracującą także w postoju.</p>
   <table class="sdl-table"><thead><tr><th>Na zewnątrz</th><th>Potrzeby domu</th><th>Pompa nominalnie 5 kW*</th><th>Pompa nominalnie 4 kW*</th></tr></thead><tbody>
     <tr><td>−5 °C</td><td>ok. 2,4 kW</td><td>ok. 4,5 kW – z zapasem</td><td>ok. 3,6 kW – z zapasem</td></tr>
     <tr><td>−10 °C</td><td>ok. 2,9 kW</td><td>ok. 4,2 kW</td><td>ok. 3,3 kW – na styk</td></tr>
