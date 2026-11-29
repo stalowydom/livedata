@@ -235,3 +235,4 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 .sdl-cap td.sdl-cap-na{color:var(--sdl-muted);background:#1f2831}
 .sdl-cap td.sdl-cap-need{background:#16324a;border:1px solid #2f6b99}
 @media (max-width:700px){.sdl-cap{padding:12px}.sdl-cap th,.sdl-cap td{padding:6px 3px}.sdl-cap td b{font-size:14px}.sdl-cap td span{font-size:10px}}
+.sdl-cap td{white-space:normal}.sdl-cap thead th{white-space:normal;letter-spacing:0}
