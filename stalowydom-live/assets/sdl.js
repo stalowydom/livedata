@@ -159,7 +159,7 @@
         setK('st_week', nf(d.starts_week_avg, 1));
         /* tendencje: strzałka tylko przy wyraźnej zmianie; kolor wg znaczenia (więcej prądu/startów = pomarańczowy) */
         var TR = d.trend || {};
-        var arrow = function (key, html, cls, tip) { var el = $('[data-t="' + key + '"]'); if (!el) return; el.innerHTML = html || ''; el.className = 'sdl-trend' + (cls ? ' ' + cls : ''); if (tip) el.title = tip; else el.removeAttribute('title'); };
+        var arrow = function (key, html, cls, tip) { var el = $('[data-t="' + key + '"]'); if (!el) return; el.innerHTML = html || ''; el.className = 'sdl-trend' + (cls ? ' ' + cls : ''); if (tip && html) { el.setAttribute('data-tip', tip); el.setAttribute('tabindex', '0'); el.setAttribute('aria-label', el.textContent + '. ' + tip); } else { el.removeAttribute('data-tip'); el.removeAttribute('tabindex'); el.removeAttribute('aria-label'); } };
         var pct = function (a, b) { return b ? (a - b) / b * 100 : null; };
         var rel = function (key, pair, thr, unit, dec, label) {
           if (!pair || pair[0] == null || pair[1] == null) return arrow(key, '');
