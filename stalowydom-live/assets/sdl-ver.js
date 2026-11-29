@@ -26,9 +26,36 @@
       if (open) lift(); else drop();
     }
     btn.addEventListener('click', function () { setOpen(log.hidden); });
+    log.querySelectorAll('a.sdl-ver-go').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        var id = a.getAttribute('href').slice(1);
+        if (!document.getElementById(id)) return;
+        e.preventDefault(); setOpen(false); goTo(id, true);
+      });
+    });
     document.addEventListener('click', function (e) { if (!el.contains(e.target)) setOpen(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
   }
-  function start() { document.querySelectorAll('.sdl-ver[data-sdl-ver]').forEach(init); }
+  /* przejście do fragmentu strony: otwiera zwinięty rozdział (układ z ramkami) i przewija z zapasem na nagłówek */
+  function topOffset() {
+    var h = document.querySelector('.et-l--header, #main-header, header'), adm = document.getElementById('wpadminbar');
+    return (h && getComputedStyle(h).position === 'fixed' ? h.offsetHeight : 0) + (adm ? adm.offsetHeight : 0);
+  }
+  function goTo(id, push) {
+    var t = document.getElementById(id); if (!t) return;
+    var box = t.closest('.sdl-demo-box');
+    if (box && t.closest('.sdl-demo-hide')) { var bar = box.querySelector('.sdl-demo-bar'); if (bar && bar.getAttribute('aria-expanded') !== 'true') bar.click(); }
+    setTimeout(function () {
+      window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - topOffset() - 24, behavior: 'smooth' });
+      t.classList.add('sdl-flash'); setTimeout(function () { t.classList.remove('sdl-flash'); }, 2200);
+    }, 120);
+    if (push && history.replaceState) history.replaceState(null, '', '#' + id);
+  }
+  window.sdlGoTo = goTo;
+  function start() {
+    document.querySelectorAll('.sdl-ver[data-sdl-ver]').forEach(init);
+    var h = location.hash.slice(1);
+    if (h && /^[A-Za-z][A-Za-z0-9_-]*$/.test(h)) setTimeout(function () { var t = document.getElementById(h); if (t && t.closest('.sdl-demo-hide')) goTo(h); }, 600);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

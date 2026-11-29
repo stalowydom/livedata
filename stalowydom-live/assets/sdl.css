@@ -238,3 +238,8 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 .sdl-cap td{white-space:normal}.sdl-cap thead th{white-space:normal;letter-spacing:0}
 @media (max-width:600px){.sdl-cap tr>*:nth-child(3),.sdl-cap tr>*:nth-child(4),.sdl-cap tr>*:nth-child(6){display:none}.sdl-cap tbody th{font-size:12px;padding:6px 2px}.sdl-cap table{border-spacing:3px}.sdl-cap-mob{display:block}}
 .sdl-cap-mob{display:none;font-size:12px;color:var(--sdl-muted);margin:6px 0 0}
+.sdl-ver-log li a.sdl-ver-go{color:#dddddd;text-decoration:none}.sdl-ver-log li a.sdl-ver-go span{color:#f97316}
+.sdl-ver-log li a.sdl-ver-go:hover,.sdl-ver-log li a.sdl-ver-go:focus-visible{color:#fff;text-decoration:underline}
+@keyframes sdl-flash-k{0%{background:rgba(249,115,22,.35)}100%{background:transparent}}
+.sdl-flash{animation:sdl-flash-k 2s ease-out;border-radius:6px}
+@media (prefers-reduced-motion:reduce){.sdl-flash{animation:none}}
