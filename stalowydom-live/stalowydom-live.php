@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.60.0
+Version: 1.60.1
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.60.0');
+define('SDL_VER', '1.60.1');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1769,7 +1769,7 @@ add_shortcode('sdl_plan', function () {
     <li><b>Pomiary:</b> czujniki na wejściu i wyjściu wymiennika po obu stronach, a w studzience na 103,5 cm – tuż nad poborem – czujnik wody, która płynie do wymiennika. Wszystko trafi do Home Assistant: stratę na wymienniku zobaczymy na żywo, a przy znanym przepływie pompki dostaniemy prosty ciepłomierz.</li>
     <li><b>Montaż:</b> pionowo, na froncie zasobnika, między gniazdami 97 i 45 cm – odstęp 52 cm jest zbliżony do rozstawu króćców typowego wymiennika, więc podejścia będą krótkie. Starą wężownicę odetniemy i zostawimy jako rezerwę.</li>
   </ul>
-  <p><b>Dom teraz, garaż osobno.</b> Na dom wystarczy wymiennik ok. 150 kW z przyłączami 1" (to wartość katalogowa – dobieramy go z dużym zapasem, żeby przy naszych 2–4 kW strata była poniżej 1 K). Wspólny wymiennik dla domu i garażu musiałby mieć ok. 300 kW i przyłącza 6/4" – na froncie zasobnika się nie zmieści, a czekanie na garaż oznaczałoby co najmniej dwa sezony bez poprawy. Dlatego garaż dostanie później <b>własny wymiennik</b> na swój obieg: każdy dobrany do swojego obciążenia, z małą pompką, a awaria jednego nie wyłącza drugiego. Wolnych gniazd w zasobniku wystarczy.</p>
+  <p><b>Dom teraz, garaż osobno.</b> Na dom wystarczy wymiennik ok. 150 kW z przyłączami 1" (to wartość katalogowa – dobieramy go z dużym zapasem, żeby przy naszych 2–4 kW strata była poniżej 1 K). Wspólny wymiennik dla domu i garażu musiałby mieć ok. 300 kW i przyłącza 6/4" – na froncie zasobnika się nie zmieści, a czekanie na garaż oznaczałoby co najmniej dwa sezony bez poprawy. Dlatego garaż dostanie później <b>własny wymiennik</b> na swój obieg: każdy dobrany do swojego obciążenia, z małą pompką, a awaria jednego nie wyłącza drugiego. Docelowo oba wymienniki zasili nowy bufor ogrzewania (ok. 1000 l) w garażu – wtedy wymiennik domu może trafić do maszynowni w domu, przy zaworze mieszającym, i będzie zasilany z garażu rurami preizolowanymi. Kupiony teraz nie pójdzie więc na marne.</p>
   <p><b>Czego się spodziewamy.</b> Zysk z mniejszej straty można wydać na dwa sposoby: na COP (zasobnik ok. 3 K chłodniejszy przy tym samym komforcie – szacujemy 6–10 % mniej prądu na ogrzewanie) albo na dłuższe przerwy między cyklami (te same temperatury w zasobniku, ok. 3 K zapasu więcej za zaworem). Pewnie wybierzemy coś pośrodku. Przerwy między cyklami pokazują, że w ogrzewaniu pracuje ok. 250–500 l wody – więcej, niż wynikałoby z samego położenia króćców, bo woda schłodzona przy wężownicy opada, a cieplejsza z dołu podchodzi w górę. Efekt zmierzymy tym samym wskaźnikiem kWh na stopień, COP z cykli i czasem, w którym zawór stoi na 100 % i nie dociąga. Czy osobny bufor dla ogrzewania będzie potem jeszcze potrzebny, pokażą pomiary.</p>
 
   <h3 class="sdl-bil-h" id="czego-nauczyl-nas-dom">4. Czego nauczył nas ten dom</h3>
