@@ -248,3 +248,9 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 .sdl-trend[data-tip]{position:relative;cursor:help;outline:none;border-bottom:1px dotted currentColor}
 .sdl-trend[data-tip]:hover::after,.sdl-trend[data-tip]:focus::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:240px;white-space:normal;background:#0d1117;color:#e6edf3;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:8px 10px;font-size:12px;font-weight:400;line-height:1.4;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.45);z-index:50;pointer-events:none}
 .sdl-kpi{overflow:visible}
+
+/* maty: pompa obiegowa (1.63.0) */
+.sdl-kpi.is-off{opacity:.45}
+.sdl-pump.is-on{color:#6ee79a}
+.sdl-pump.is-stop{color:#ff9830}
+.sdl-pump-note{color:#ffb347}

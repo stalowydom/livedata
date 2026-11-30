@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.62.2
+Version: 1.63.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.62.2');
+define('SDL_VER', '1.63.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1645,6 +1645,8 @@ add_shortcode('sdl_maty', function () {
     $sup = $v['zawor_temp'] ?? null; $ret = $v['zawor_powrot'] ?? null;
     $dt  = (is_numeric($sup) && is_numeric($ret)) ? $sup - $ret : null;
     $avg = (is_numeric($sup) && is_numeric($ret)) ? ($sup + $ret) / 2 : null;
+    $pump = isset($v['zawor_pompa']) && is_numeric($v['zawor_pompa']) ? ((float) $v['zawor_pompa'] > 0.5) : null; // null = brak danych (starsze odczyty)
+    $off  = ($pump === false) ? ' is-off' : '';
     $img = function ($f, $alt, $cap, $w = 720, $h = 960) {
         return '<figure class="sdl-fig"><img src="' . esc_url(SDL_URL . 'assets/img/' . $f) . '" width="' . $w . '" height="' . $h . '" loading="lazy" alt="' . esc_attr($alt) . '"><figcaption>' . $cap . '</figcaption></figure>';
     };
@@ -1653,12 +1655,13 @@ add_shortcode('sdl_maty', function () {
   <p class="sdl-bil-lead">W całym domu grzeją <b>maty kapilarne w sufitach</b>, a w łazienkach także w podłogach – ok. 88 m² mat na 102 m² domu. Nie ma grzejników ani nawiewu ciepłego powietrza. Sufit jest cieplejszy od pokoju tylko o 5–10 stopni, a mimo to wystarcza do ogrzania domu. Jak to możliwe? Bo <b>grzejemy światłem – podczerwonym, tak jak Słońce</b>.</p>
 
   <div class="sdl-kpis sdl-kpis-5">
-    <div class="sdl-kpi" style="border-top-color:#f97316"><div class="sdl-kpi-label">Zasilanie mat</div><div class="sdl-kpi-val"><?php echo sdl_num($sup); ?> <small>°C</small></div><div class="sdl-kpi-sub">zawór: zadana <?php echo sdl_num($v['zawor_zadana'] ?? null, 0); ?> °C</div></div>
-    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Powrót z mat</div><div class="sdl-kpi-val"><?php echo sdl_num($ret); ?> <small>°C</small></div><div class="sdl-kpi-sub">różnica <?php echo sdl_num($dt); ?> K · średnio <?php echo sdl_num($avg); ?> °C</div></div>
-    <div class="sdl-kpi" title="Zawór mieszający domieszuje chłodniejszą wodę z powrotu do gorącej wody z wężownicy w buforze."><div class="sdl-kpi-label">Otwarcie zaworu</div><div class="sdl-kpi-val"><?php echo sdl_num($v['zawor_otwarcie'] ?? null, 0); ?> <small>%</small></div><div class="sdl-kpi-sub">bufor <?php echo sdl_num($v['zawor_co'] ?? null); ?> °C → z wężownicy <?php echo sdl_num($v['zawor_przed'] ?? null); ?> °C</div></div>
+    <div class="sdl-kpi<?php echo $off; ?>" style="border-top-color:#f97316"><div class="sdl-kpi-label">Zasilanie mat</div><div class="sdl-kpi-val"><?php echo sdl_num($sup); ?> <small>°C</small></div><div class="sdl-kpi-sub">zawór: zadana <?php echo sdl_num($v['zawor_zadana'] ?? null, 0); ?> °C</div></div>
+    <div class="sdl-kpi<?php echo $off; ?>" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Powrót z mat</div><div class="sdl-kpi-val"><?php echo sdl_num($ret); ?> <small>°C</small></div><div class="sdl-kpi-sub">różnica <?php echo sdl_num($dt); ?> K · średnio <?php echo sdl_num($avg); ?> °C</div></div>
+    <div class="sdl-kpi" id="pompa-obiegowa" title="Zawór mieszający domieszuje chłodniejszą wodę z powrotu do gorącej wody z wężownicy w buforze. Pompa obiegowa mat przetłacza wodę przez maty."><div class="sdl-kpi-label">Otwarcie zaworu</div><div class="sdl-kpi-val"><?php echo sdl_num($v['zawor_otwarcie'] ?? null, 0); ?> <small>%</small></div><div class="sdl-kpi-sub">bufor <?php echo sdl_num($v['zawor_co'] ?? null); ?> °C → z wężownicy <?php echo sdl_num($v['zawor_przed'] ?? null); ?> °C<?php if ($pump !== null) : ?><br>pompa obiegowa mat: <b class="sdl-pump <?php echo $pump ? 'is-on' : 'is-stop'; ?>"><?php echo $pump ? 'pracuje' : 'stoi'; ?></b><?php endif; ?></div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">W pokojach</div><div class="sdl-kpi-val"><?php echo sdl_num($v['salon'] ?? null); ?> <small>°C</small></div><div class="sdl-kpi-sub">salon · sypialnia <?php echo sdl_num($v['sypialnia'] ?? null); ?> · łazienka <?php echo sdl_num($v['lazienka'] ?? null); ?> °C</div></div>
     <div class="sdl-kpi" style="border-top-color:#06b6d4" title="Punkt rosy powietrza w domu. Powierzchnia chłodniejsza od punktu rosy zaczyna się pocić – ważne przy chłodzeniu i przy zimnych ramach okien."><div class="sdl-kpi-label">Punkt rosy</div><div class="sdl-kpi-val"><?php echo sdl_num($v['rosa'] ?? null); ?> <small>°C</small></div><div class="sdl-kpi-sub">granica rosienia powierzchni</div></div>
   </div>
+  <?php if ($pump === false) : ?><p class="sdl-note sdl-pump-note">Pompa obiegowa mat w tej chwili stoi – woda w matach nie płynie, więc temperatury zasilania i powrotu (wyszarzone) nie opisują teraz pracy mat.</p><?php endif; ?>
   <p class="sdl-note">Odczyt z <?php echo esc_html(sdl_when($M['ts'])); ?> (czas polski), z termostatów i zaworu mieszającego Sinum. Pełny zestaw danych domu: <a href="<?php echo esc_url(home_url('/live/')); ?>">Dom na żywo</a>.</p>
 
   <h3 class="sdl-bil-h">1. Grzejemy światłem – podczerwonym, jak Słońce</h3>
@@ -1726,7 +1729,7 @@ add_shortcode('sdl_maty', function () {
   <h3 class="sdl-bil-h">7. Te same maty latem chłodzą</h3>
   <p>Wystarczy puścić przez maty chłodną wodę, a sufit zacznie pochłaniać promieniowanie cieplne ludzi i przedmiotów – bez nawiewu zimnego powietrza i bez przeciągów. Granicą jest <b>punkt rosy</b>: jeśli sufit będzie chłodniejszy od punktu rosy powietrza, zacznie się na nim skraplać woda. Dlatego temperaturę wody chłodzącej ustawia się z zapasem 1,5–2 K powyżej punktu rosy, liczonego na bieżąco z temperatury i wilgotności w pokojach (kafelek „Punkt rosy” wyżej).</p>
 
-  <?php echo sdl_sr_block('<p>Maty kapilarne – odczyt z ' . esc_html(sdl_when($M['ts'])) . ' (czas polski): zasilanie mat ' . sdl_num($sup) . ' °C, powrót z mat ' . sdl_num($ret) . ' °C (różnica ' . sdl_num($dt) . ' K), temperatura zadana na zaworze mieszającym ' . sdl_num($v['zawor_zadana'] ?? null, 0) . ' °C, otwarcie zaworu ' . sdl_num($v['zawor_otwarcie'] ?? null, 0) . ' %, woda w buforze przy wężownicy ' . sdl_num($v['zawor_co'] ?? null) . ' °C, woda z wężownicy przed zaworem ' . sdl_num($v['zawor_przed'] ?? null) . ' °C. Temperatury pomieszczeń: salon ' . sdl_num($v['salon'] ?? null) . ' °C, sypialnia ' . sdl_num($v['sypialnia'] ?? null) . ' °C, łazienka ' . sdl_num($v['lazienka'] ?? null) . ' °C; punkt rosy ' . sdl_num($v['rosa'] ?? null) . ' °C. Ok. 88 m² mat na 102 m² domu; sufit grzewczy ok. 25 °C jesienią i ok. 30 °C zimą daje ok. 31–64 W/m².</p>');
+  <?php echo sdl_sr_block('<p>Maty kapilarne – odczyt z ' . esc_html(sdl_when($M['ts'])) . ' (czas polski): zasilanie mat ' . sdl_num($sup) . ' °C, powrót z mat ' . sdl_num($ret) . ' °C (różnica ' . sdl_num($dt) . ' K), temperatura zadana na zaworze mieszającym ' . sdl_num($v['zawor_zadana'] ?? null, 0) . ' °C, otwarcie zaworu ' . sdl_num($v['zawor_otwarcie'] ?? null, 0) . ' %, woda w buforze przy wężownicy ' . sdl_num($v['zawor_co'] ?? null) . ' °C, woda z wężownicy przed zaworem ' . sdl_num($v['zawor_przed'] ?? null) . ' °C' . ($pump === null ? '' : ', pompa obiegowa mat ' . ($pump ? 'pracuje' : 'stoi')) . '. Temperatury pomieszczeń: salon ' . sdl_num($v['salon'] ?? null) . ' °C, sypialnia ' . sdl_num($v['sypialnia'] ?? null) . ' °C, łazienka ' . sdl_num($v['lazienka'] ?? null) . ' °C; punkt rosy ' . sdl_num($v['rosa'] ?? null) . ' °C. Ok. 88 m² mat na 102 m² domu; sufit grzewczy ok. 25 °C jesienią i ok. 30 °C zimą daje ok. 31–64 W/m².</p>');
   echo sdl_dataset_ld('Maty kapilarne – ogrzewanie sufitowe na żywo', 'Temperatury wody zasilającej i powrotnej mat kapilarnych, nastawa i otwarcie zaworu mieszającego, temperatury pomieszczeń i punkt rosy w domu z kontenerów pod Poznaniem. Odczyty co 5 minut.', ['zasilanie mat [°C]', 'powrót z mat [°C]', 'temperatura zadana zaworu [°C]', 'otwarcie zaworu [%]', 'temperatury pomieszczeń [°C]', 'punkt rosy [°C]']); ?>
 
   <h3 class="sdl-bil-h" id="co-inaczej">8. Co zrobilibyśmy dziś inaczej</h3>
@@ -2176,7 +2179,7 @@ add_action('init', function () {
         . "- `dom` – cały dom: `power` [W], `l1` `l2` `l3` [W], `energy_total` [kWh, licznik narastający], `outdoor` [°C].\n"
         . "- `heiko` – pompa ciepła: `power` [W], `energy_total` `energy_co` `energy_cwu` `energy_standby` [kWh, narastająco], `noel_top` `noel_mid` `noel_bot` `supply` `outdoor` [°C], `starts`, `defrost_n`, `defrost_h` [h], `circ_starts` (dzisiejsze), `rh_out` (wilgotność na zewnątrz) [%], `tp` (temperatura parownika) [°C], `fan` (obroty wentylatora), `wind` (wiatr z prognozy met.no) [km/h], `run_h` (czas pracy sprężarki dziś) [h]. Odpowiedź `latest?device=heiko` zawiera też `starts_week_avg`, `starts_month_avg` (średnio startów na dobę), `year_kwh`, `year_starts`, `year_run_h`, `year_starts_avg` (od początku roku), `months` (zużycie i czas pracy sprężarki w 5 ostatnich miesiącach, [RRRR-MM, kWh, h]) i `year_since`.\n"
         . "- `reqnet` – rekuperator: `flow_in` `flow_out` [m³/h], `czerpnia` `nawiew` `wyciag` `wyrzutnia` [°C], `power` [W], `energy_total` [kWh], `co2` [ppm], `rh` [%].\n"
-        . "- `maty` – temperatury pomieszczeń: `salon` `sypialnia` `lazienka` [°C], `rosa` (punkt rosy) [°C]; zawór mieszający: `zawor_zadana` (temperatura zadana), `zawor_temp` (zasilanie mat), `zawor_powrot` (powrót z mat), `zawor_co` (woda w buforze przy wężownicy) [°C], `zawor_przed` (woda z wężownicy w buforze przed zaworem) [°C], `zawor_otwarcie` [%].\n"
+        . "- `maty` – temperatury pomieszczeń: `salon` `sypialnia` `lazienka` [°C], `rosa` (punkt rosy) [°C]; zawór mieszający: `zawor_zadana` (temperatura zadana), `zawor_temp` (zasilanie mat), `zawor_powrot` (powrót z mat), `zawor_co` (woda w buforze przy wężownicy) [°C], `zawor_przed` (woda z wężownicy w buforze przed zaworem) [°C], `zawor_otwarcie` [%], `zawor_pompa` (pompa obiegowa mat: 1 = pracuje, 0 = stoi).\n"
         . "- `pompa_cwu` – pompa cyrkulacyjna: `energy_total` [kWh], `starts` (dziś), `run_h` `run_h_yday` [h].\n"
         . "- `serwer` – serwer domowy: `power` [W], `energy_total` [kWh].\n\n"
         . "Odczyty co 5 minut; doby według czasu polskiego (Europe/Warsaw).\n\n"
