@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.64.2
+Version: 1.64.3
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.64.2');
+define('SDL_VER', '1.64.3');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2074,7 +2074,22 @@ add_shortcode('sdl_prowadzenie', function () {
   <p>Z pomiarów wychodzi, że dom traci ok. 97 W na każdy stopień różnicy między wnętrzem (20 °C) a temperaturą na zewnątrz – doba przy −1 °C to ok. 49 kWh ciepła. Przy −5,8 °C to ok. 2,5 kW, przy −17 °C ok. 3,6 kW, czyli tyle, ile pokazało obliczenie projektowe (OZC: 3,4–3,6 kW).</p>
   <?php echo sdl_heiko_moce_html(); ?>
   <p><b>Co z tej tabeli wynika:</b> nawet na najniższych obrotach (36 Hz) pompa daje przy +2 °C ok. 6,3 kW, a dom potrzebuje wtedy niecałe 2 kW – dlatego przez większość zimy musi pracować cyklami i ładować zbiornik. Dopiero przy ok. −15 °C najniższe obroty (3,4 kW) zrównują się z potrzebami domu i pompa mogłaby pracować bez przerwy. Druga rzecz: przy tej samej temperaturze powietrza woda 55 °C zamiast 35 °C obniża COP mniej więcej o połowę – stąd cała walka o niską temperaturę w zbiorniku.</p>
-  <p>Pompa dobrana idealnie pracowałaby przy −6 °C bez przerwy, biorąc ok. 750–850 W (COP ok. 3–3,3). Nasza pompa o mocy nominalnej 15 kW bierze w takich warunkach średnio ok. 1,3 kW – pomiar z 29.11.2026: siedem cykli po ok. 2 kWh w ciągu 11 godzin przy −2…−6 °C. Idealnie dobrana pompa zużyłaby więc ok. 35–40 % mniej prądu. Różnica bierze się głównie z wyższej temperatury w zbiorniku, której wymaga wężownica mat, oraz z pracy cyklami: rozruchów, odszraniania i pompy obiegowej pracującej także w postoju.</p>
+  <h4 class="sdl-bil-h" id="przewymiarowanie">Ile kosztuje nas przewymiarowanie?</h4>
+  <p>Sprawdziliśmy to na pomiarach z nocy 29.11.2026, przy średnio −5 °C na zewnątrz. Sześć pełnych cykli grzania domu dało według bilansu bufora 27,7 kWh ciepła za 12,9 kWh prądu, czyli <b>COP ok. 2,15</b>. Dom potrzebował wtedy ok. 2,45 kW ciepła (ok. 100 W na każdy stopień różnicy, tyle samo co w obliczeniach projektowych), więc nasza pompa brała na ogrzewanie średnio <b>ok. 1,15 kW prądu</b>. Wcześniej podawaliśmy tu 1,3 kW – to był cały licznik w tym oknie, razem z czuwaniem i cyklem, który zaczął się przed początkiem pomiaru i nie trafił do bilansu.</p>
+  <p>Wcześniej napisaliśmy też, że pompa dobrana idealnie zużyłaby o 35–40% mniej prądu. <b>To było za dużo.</b> Przyjęliśmy dla małej pompy COP 3–3,3 z katalogu, ale taki COP jest możliwy bez wężownicy i bez odszraniania w wilgotnym powietrzu – a te dwie rzeczy zostałyby także z mniejszą pompą. Uczciwy rachunek dla −5 °C, w tej samej instalacji:</p>
+  <div class="sdl-table-wrap"><table class="sdl-table">
+    <thead><tr><th scope="col">Co by się zmieniło z pompą ok. 4–5 kW</th><th scope="col">Wpływ na COP</th></tr></thead>
+    <tbody>
+      <tr><td><b>Bez wahań temperatury w zbiorniku.</b> Dziś pompa ładuje zbiornik w oknie ok. 6 K (start przy zadanej −3 K, stop ok. +3 K). Mała pompa pracowałaby bez przerwy i trzymała zbiornik blisko potrzebnej temperatury – średnio o 2–3 K niżej.</td><td>+5…8%</td></tr>
+      <tr><td><b>Mniejsza różnica temperatur na skraplaczu.</b> Nasza pompa oddaje ok. 6 kW przy przepływie ok. 0,9 m³/h, więc woda w skraplaczu grzeje się o ok. 6 K. Pompa oddająca 2,5 kW przy tym samym przepływie podgrzewałaby ją o ok. 2,5 K – skraplacz pracowałby ok. 2 K chłodniej.</td><td>+3…5%</td></tr>
+      <tr><td><b>Mniej rozruchów.</b> Dziś ok. 0,6 startu na godzinę; każdy rozruch to kilka minut pracy poniżej pełnej sprawności.</td><td>+2…4%</td></tr>
+      <tr><td><b>Gorsze odszranianie.</b> Mała pompa na wysokich obrotach ma zimniejszy parownik niż nasza duża na częściowym obciążeniu – szronieje szybciej.</td><td>−3…5%</td></tr>
+      <tr><td><b>Obroty sprężarki.</b> W katalogu Heiko przy −7 °C COP rośnie z obrotami (3,0 przy 36 Hz, 3,4 przy 76 Hz). Mała pompa pracowałaby wyżej w swoim zakresie, nasza średnio ok. 52 Hz – ten punkt prawie się znosi.</td><td>ok. 0</td></tr>
+      <tr><td><b>Razem</b></td><td><b>ok. +10% (5–15%)</b></td></tr>
+    </tbody>
+  </table></div>
+  <p>Pompa dobrana idealnie miałaby więc przy −5 °C COP ok. 2,35–2,45 i brała ok. 1,0 kW zamiast 1,15 kW – <b>ok. 10% mniej prądu</b>, a w całym sezonie SCOP ok. 3,0 zamiast ok. 2,7 (<a href="#scop">prognoza SCOP</a>). Przy łagodnej pogodzie przewymiarowanie waży trochę więcej (więcej cykli), w mrozie mniej. Większy zysk leży gdzie indziej – w temperaturze wody. Przy −5 °C maty potrzebują ok. 32 °C, a pompa grzeje zbiornik do ok. 40 °C i podaje wodę jeszcze o kilka stopni cieplejszą, bo ciepło musi przejść przez wężownicę. Gdyby pompa podawała wodę prosto do mat, pracowałaby średnio o 6–8 K chłodniej, a to ok. 15–20% COP – niezależnie od mocy pompy. Dlatego w <a href="#plan-optymalizacyjny">planie</a> jest wymiennik płytowy zamiast wężownicy (zabierze część tej różnicy) i niższa krzywa, a nie wymiana pompy.</p>
+  <p>Ile mocy potrzeba w mrozie, pokazuje tabela poniżej.</p>
   <table class="sdl-table"><thead><tr><th>Na zewnątrz</th><th>Potrzeby domu</th><th>Pompa nominalnie 5 kW*</th><th>Pompa nominalnie 4 kW*</th></tr></thead><tbody>
     <tr><td>−5 °C</td><td>ok. 2,4 kW</td><td>ok. 4,5 kW – z zapasem</td><td>ok. 3,6 kW – z zapasem</td></tr>
     <tr><td>−10 °C</td><td>ok. 2,9 kW</td><td>ok. 4,2 kW</td><td>ok. 3,3 kW – na styk</td></tr>
