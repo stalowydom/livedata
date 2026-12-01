@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.63.2
+Version: 1.64.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.63.2');
+define('SDL_VER', '1.64.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1396,6 +1396,92 @@ function sdl_cop_data() {
     }, 1800);
 }
 
+/* SCOP – (1) SPF zmierzony: suma ciepła ÷ suma prądu ze wszystkich cykli bufora (CO + CWU);
+   (2) prognoza sezonu metodą przedziałów temperatury: COP z cykli w przedziałach 3 K (ważony prądem),
+   poza zmierzonym zakresem – katalog Heiko (woda ok. 40 °C) przeskalowany do naszego wyniku na skraju zakresu,
+   w mrozie dodatkowo −2 %/K (krzywa grzewcza podnosi temperaturę wody); doby sezonu (IX–V, śr. < 15 °C)
+   z historii temperatury, brakujące doby (np. XII–połowa I) z rozkładu normalnego 0,6 ± 4 °C (klimat Poznania).
+   Zapotrzebowanie CO ∝ (16 °C − t), CWU – średnie zmierzone ciepło na dobę. */
+function sdl_scop_est($D) {
+    return sdl_cached('scop1', function () use ($D) {
+        $cyc = $D['cycles']; if (!$cyc) return null;
+        $Q = [0 => 0, 1 => 0]; $E = [0 => 0, 1 => 0]; $bins = [0 => [], 1 => []]; $dayq = []; $tz = sdl_tz();
+        foreach ($cyc as $c) {
+            if (empty($c['el'])) continue;
+            $k = $c['kind'] ? 1 : 0; $q = $c['cop'] * $c['el'];
+            $Q[$k] += $q; $E[$k] += $c['el'];
+            $b = (int) (floor(($c['tout'] + 7) / 3) * 3 - 7);
+            $bins[$k][$b]['q'] = ($bins[$k][$b]['q'] ?? 0) + $q; $bins[$k][$b]['e'] = ($bins[$k][$b]['e'] ?? 0) + $c['el'];
+            $d = wp_date('Y-m-d', $c['ts'], $tz); $dayq[$d][$k] = ($dayq[$d][$k] ?? 0) + $q;
+        }
+        if ($E[0] + $E[1] <= 0) return null;
+        $cat = sdl_cop_catalog(); $catx = array_column($cat['w35'], 0);
+        $cat40 = function ($t) use ($cat, $catx) {
+            $a = []; foreach ($cat['w35'] as $i => [$x, $v]) $a[] = $v + 0.25 * ($cat['w55'][$i][1] - $v);
+            return sdl_interp($t, $catx, $a);
+        };
+        $curve = function ($k) use ($bins, $cat40) {
+            $pts = []; ksort($bins[$k]);
+            foreach ($bins[$k] as $b => $v) if ($v['e'] >= 2) $pts[] = [$b + 1.5, $v['q'] / $v['e']];
+            if (!$pts) return null;
+            $lo = $pts[0]; $hi = end($pts); $rl = $lo[1] / $cat40($lo[0]); $rh = $hi[1] / $cat40($hi[0]);
+            for ($t = floor($lo[0]) - 1; $t >= -20; $t -= 1) array_unshift($pts, [$t, $rl * $cat40($t) * max(0.6, 1 - 0.02 * ($lo[0] - $t))]);
+            for ($t = ceil($hi[0]) + 1; $t <= 16; $t += 1) $pts[] = [$t, $rh * $cat40($t)];
+            return $pts;
+        };
+        $cv = [0 => $curve(0), 1 => $curve(1)]; if (!$cv[0]) return null;
+        $at = function ($k, $t) use ($cv) { $p = $cv[$k] ?: $cv[0]; return sdl_interp($t, array_column($p, 0), array_column($p, 1)); };
+        /* temperatury sezonu: dla każdego dnia IX–V najnowszy dostępny rok */
+        $days = sdl_heiko_days('2025-08-01'); $md = [];
+        foreach ($days as $d => $v) if (isset($v['tout'])) { $m = (int) substr($d, 5, 2); if ($m >= 9 || $m <= 5) $md[substr($d, 5)] = $v['tout']; }
+        $T = []; $miss = 0;
+        for ($i = 0; $i < 273; $i++) { $key = date('m-d', strtotime("2026-09-01 +$i day")); if (isset($md[$key])) $T[] = $md[$key]; else $miss++; }
+        for ($i = 0; $i < $miss; $i++) { $p = ($i + 0.5) / $miss; $T[] = 0.6 + 4.0 * sdl_norm_inv($p); }
+        /* współczynnik zapotrzebowania CO i ciepło CWU na dobę z pełnych dób pomiaru */
+        $hs = 0; $hd = 0; $wq = 0; $wn = 0; $first = wp_date('Y-m-d', $cyc[0]['ts'], $tz); $last = wp_date('Y-m-d', end($cyc)['ts'], $tz);
+        foreach ($dayq as $d => $q) {
+            if ($d == $first || $d == $last || empty($q[0]) || !isset($days[$d]['tout'])) continue;
+            $hs += $q[0]; $hd += max(1, 16 - $days[$d]['tout']); $wq += $q[1] ?? 0; $wn++;
+        }
+        $H = $hd ? $hs / $hd : 2.0; $W = $wn ? $wq / $wn : 0;
+        $run = function ($shift) use ($T, $H, $W, $at) {
+            $qc = 0; $ec = 0; $qw = 0; $ew = 0;
+            foreach ($T as $t0) { $t = $t0 + $shift; if ($t0 >= 15) continue;
+                $q = $H * max(0, 16 - $t); $qc += $q; $ec += $q / $at(0, $t); $qw += $W; $ew += $W / $at(1, $t); }
+            return ['co' => $ec ? $qc / $ec : null, 'all' => ($ec + $ew) ? ($qc + $qw) / ($ec + $ew) : null, 'heat' => $qc + $qw, 'el' => $ec + $ew];
+        };
+        $tab = [];
+        foreach ([[-30, -7, 'poniżej −7 °C'], [-7, -3, '−7…−3 °C'], [-3, 1, '−3…+1 °C'], [1, 5, '+1…+5 °C'], [5, 9, '+5…+9 °C'], [9, 15, '+9…+15 °C']] as [$lo, $hi, $lab]) {
+            $n = 0; $q = 0; $tq = 0; foreach ($T as $t) if ($t >= $lo && $t < $hi) { $n++; $qq = $H * max(0, 16 - $t); $q += $qq; $tq += $qq * $t; }
+            $tm = $q ? $tq / $q : ($lo + $hi) / 2;
+            $meas = false; foreach ($bins[0] as $b => $v) if ($v['e'] >= 2 && $b + 1.5 >= $lo - 1 && $b + 1.5 < $hi + 1) $meas = true;
+            $tab[] = ['label' => $lab, 'days' => $n, 'q' => $q, 'cop' => $at(0, $tm), 'meas' => $meas];
+        }
+        $qt = array_sum(array_column($tab, 'q')); foreach ($tab as &$r) $r['share'] = $qt ? 100 * $r['q'] / $qt : 0; unset($r);
+        return ['spf' => ($Q[0] + $Q[1]) / ($E[0] + $E[1]), 'spf_co' => $E[0] ? $Q[0] / $E[0] : null, 'spf_cwu' => $E[1] ? $Q[1] / $E[1] : null, 'spf_cwu_q' => $Q[1],
+                'heat' => $Q[0] + $Q[1], 'el' => $E[0] + $E[1], 'from' => $cyc[0]['ts'], 'to' => end($cyc)['ts'],
+                'est' => $run(0), 'cold' => $run(-2), 'miss' => $miss, 'tab' => $tab, 'H' => $H, 'W' => $W];
+    }, 1800);
+}
+
+function sdl_interp($x, $xs, $ys) {
+    $n = count($xs); if ($x <= $xs[0]) return $ys[0]; if ($x >= $xs[$n - 1]) return $ys[$n - 1];
+    for ($i = 1; $i < $n; $i++) if ($x <= $xs[$i]) return $ys[$i - 1] + ($ys[$i] - $ys[$i - 1]) * ($x - $xs[$i - 1]) / ($xs[$i] - $xs[$i - 1]);
+    return $ys[$n - 1];
+}
+
+/* odwrotna dystrybuanta rozkładu normalnego (Acklam) */
+function sdl_norm_inv($p) {
+    $a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.3577518672690, -30.66479806614716, 2.506628277459239];
+    $b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    $c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    $d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+    if ($p < 0.02425) { $q = sqrt(-2 * log($p)); return ((((($c[0] * $q + $c[1]) * $q + $c[2]) * $q + $c[3]) * $q + $c[4]) * $q + $c[5]) / (((($d[0] * $q + $d[1]) * $q + $d[2]) * $q + $d[3]) * $q + 1); }
+    if ($p > 1 - 0.02425) { $q = sqrt(-2 * log(1 - $p)); return -((((($c[0] * $q + $c[1]) * $q + $c[2]) * $q + $c[3]) * $q + $c[4]) * $q + $c[5]) / (((($d[0] * $q + $d[1]) * $q + $d[2]) * $q + $d[3]) * $q + 1); }
+    $q = $p - 0.5; $r = $q * $q;
+    return ((((($a[0] * $r + $a[1]) * $r + $a[2]) * $r + $a[3]) * $r + $a[4]) * $r + $a[5]) * $q / ((((($b[0] * $r + $b[1]) * $r + $b[2]) * $r + $b[3]) * $r + $b[4]) * $r + 1);
+}
+
 add_action('rest_api_init', function () {
     register_rest_route('sdl/v1', '/cop', ['methods' => 'GET', 'callback' => function () { return sdl_cop_data(); }, 'permission_callback' => '__return_true']);
 });
@@ -1461,10 +1547,35 @@ add_shortcode('sdl_cop_pomiar', function () {
 
   <h3 class="sdl-bil-h">6. Co dalej</h3>
   <p>Wykres będzie się zapełniał przez całą zimę. W styczniu zobaczymy prawdziwe punkty przy −7 i −10 °C, a wiosną, przy +10 °C, prawdopodobnie COP powyżej 4,5. Gdy pojawi się ciepłomierz, porównamy tę metodę z dokładnym pomiarem – i sprawdzimy, jak dobrze bufor sprawdza się w roli ciepłomierza.</p>
-  <h3 class="sdl-bil-h">7. A jaki jest SCOP?</h3>
-  <?php $nn = 0; $ss = 0; foreach ($D['bins'] as $bn) { if ($bn['avg'] !== null && $bn['n'] > 0) { $nn += $bn['n']; $ss += $bn['avg'] * $bn['n']; } } ?>
-  <p>SCOP to średnia sprawność z całego sezonu grzewczego: całe ciepło oddane przez pompę od jesieni do wiosny podzielone przez cały zużyty prąd. Pojedyncze cykle z tabeli wyżej to dopiero cegiełki – zimny styczeń dopiero przed nami, a to on najmocniej zaniży wynik.<?php if ($nn) echo ' Na dziś średni COP ze wszystkich zmierzonych cykli grzania domu wynosi <b>' . sdl_num($ss / $nn, 2) . '</b> (' . (int) $nn . ' cykli, głównie przy temperaturach dodatnich).'; ?></p>
-  <p>Dlatego <b>SCOP podamy po sezonie</b> – policzony tą samą metodą bufora, z każdego cyklu od jesieni do wiosny, razem z ciepłą wodą. Dla porównania: katalog Heiko obiecuje SCOP ok. 5,0 przy wodzie 35 °C i ok. 3,3 przy 55 °C. My pracujemy na wodzie ok. 38–43 °C dla domu i ok. 47–55 °C dla CWU, więc uczciwie spodziewamy się wyniku pomiędzy – bliżej dolnej granicy, bo u nas maty grzeją się z tego samego zbiornika co ciepła woda (o tym niżej).</p>
+  <h3 class="sdl-bil-h" id="scop">7. A jaki jest SCOP?</h3>
+  <?php $SC = sdl_scop_est($D); ?>
+  <p>SCOP to średnia sprawność z całego sezonu grzewczego: całe ciepło oddane przez pompę od jesieni do wiosny podzielone przez cały zużyty prąd. Jedna liczba, która mówi, ile kilowatogodzin ciepła dostajemy średnio z jednej kilowatogodziny prądu – w mrozie i w odwilży, razem z odszranianiem i ciepłą wodą.</p>
+<?php if ($SC) : ?>
+  <div class="sdl-kpis">
+    <div class="sdl-kpi" style="border-top-color:#f59e0b"><div class="sdl-kpi-label">Zmierzone od <?php echo esc_html(wp_date('j.m', $SC['from'], $tz)); ?></div><div class="sdl-kpi-val"><?php echo sdl_num($SC['spf'], 2); ?></div><div class="sdl-kpi-sub"><?php echo sdl_num($SC['heat'], 0); ?> kWh ciepła za <?php echo sdl_num($SC['el'], 0); ?> kWh prądu · dom <?php echo sdl_num($SC['spf_co'], 2); ?>, ciepła woda <?php echo sdl_num($SC['spf_cwu'], 2); ?></div></div>
+    <div class="sdl-kpi" style="border-top-color:#22c55e"><div class="sdl-kpi-label">Prognoza SCOP – cały sezon</div><div class="sdl-kpi-val">≈ <?php echo sdl_num($SC['est']['all'], 1); ?></div><div class="sdl-kpi-sub">razem z ciepłą wodą · samo ogrzewanie ≈ <?php echo sdl_num($SC['est']['co'], 1); ?></div></div>
+    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Gdyby zima była o 2 K zimniejsza</div><div class="sdl-kpi-val">≈ <?php echo sdl_num($SC['cold']['all'], 1); ?></div><div class="sdl-kpi-sub">więcej dób w mrozie, gdzie COP jest najniższy</div></div>
+  </div>
+  <p><b>Zmierzone</b> to suma ciepła ze wszystkich cykli bufora (grzanie domu i ciepła wody) podzielona przez sumę prądu w tych cyklach – czyli prawdziwa sprawność za ostatnie tygodnie, przy średnio ok. 0…+3 °C na zewnątrz. Na sezon to jeszcze za mało: brakuje mrozów i ciepłych dni wiosny.</p>
+  <p><b>Prognozę sezonu</b> liczymy metodą przedziałów temperatury – tak jak norma, ale na naszych liczbach. Bierzemy temperatury z każdej doby sezonu grzewczego (od września do maja; z ostatnich miesięcy i z poprzedniej zimy, a brakujące doby grudnia i początku stycznia – z typowego klimatu Poznania). Dla każdej doby liczymy, ile ciepła potrzebuje dom (tym więcej, im zimniej) i z jakim COP pompa je wyprodukuje – według naszych zmierzonych cykli. Ciepła woda to stała porcja ciepła na dobę, tyle ile zużywamy teraz.</p>
+  <div class="sdl-table-wrap"><table class="sdl-table">
+    <thead><tr><th scope="col">Na zewnątrz</th><th scope="col">Dób w sezonie</th><th scope="col">Udział w cieple na dom</th><th scope="col">Nasz COP (dom)</th></tr></thead>
+    <tbody><?php foreach ($SC['tab'] as $r) echo '<tr><td>' . esc_html($r['label']) . '</td><td>' . (int) $r['days'] . '</td><td>' . sdl_num($r['share'], 0) . '%</td><td><b>' . sdl_num($r['cop'], 1) . '</b>' . ($r['meas'] ? '' : ' *') . '</td></tr>'; ?></tbody>
+  </table></div>
+  <p class="sdl-note">* Poniżej najzimniejszych zmierzonych cykli COP bierzemy z katalogu Heiko (woda ok. 40 °C), przeskalowanego do naszego wyniku na skraju pomiarów i obniżonego o 2% na każdy stopień mrozu, bo krzywa grzewcza podnosi wtedy temperaturę wody. Tabela i prognoza liczą się same z każdego nowego cyklu – zimą prawdziwe pomiary zastąpią szacunek.</p>
+  <h4 class="sdl-bil-h">Jak to wypada na tle katalogu?</h4>
+  <p>Katalog Heiko podaje SCOP ok. 5,0 przy wodzie 35 °C i ok. 3,3 przy 55 °C. U nas wychodzi <b>ok. <?php echo sdl_num($SC['est']['all'], 1); ?></b> – mniej niż nawet wartość katalogowa dla wody 55 °C, choć dom grzejemy wodą ok. 38–43 °C. Uczciwie: to słabszy wynik, niż się spodziewaliśmy. Skąd różnica?</p>
+  <ul>
+    <li><b>Odszranianie w wilgotnej odwilży.</b> Przy −3…+1 °C nasz COP jest prawie taki sam jak przy −6 °C. W tym zakresie powietrze jest najbardziej wilgotne, pompa odszrania się mniej więcej raz na cykl, a ciepło na odszranianie bierze z bufora. A to właśnie odwilż daje u nas najwięcej ciepła w sezonie.</li>
+    <li><b>Bufor z wężownicą.</b> Pompa nie grzeje mat bezpośrednio – grzeje zbiornik, z którego ciepło przechodzi przez wężownicę. Żeby za wężownicą była woda o temperaturze potrzebnej matom, zbiornik musi być cieplejszy, a każde 3 K więcej to ok. 7–9% mniej COP.</li>
+    <li><b>Ciepła woda.</b> To dziś ok. <?php echo sdl_num(100 * $SC['spf_cwu_q'] / max(1, $SC['heat']), 0); ?>% całego ciepła, grzana do 47–55 °C, z COP ok. <?php echo sdl_num($SC['spf_cwu'], 1); ?>.</li>
+    <li><b>Wszystko wliczone.</b> W wyniku jest praca pompy obiegowej, automatyki i czuwanie – katalog podaje samo urządzenie w warunkach badania.</li>
+    <li><b>Dokładność metody bufora</b> to ±10–15%. Kontrolnie policzyliśmy COP dwóch cykli z 29.11 także inaczej – z różnicy temperatur na skraplaczu i przepływu wody. Pojedyncze cykle różniły się o 8–14%, ale średnio wyszło prawie to samo (2,2 z bufora wobec 2,3 ze skraplacza).</li>
+  </ul>
+  <p>Dlatego plan optymalizacyjny (punkt 5) celuje w temperaturę wody: niższa krzywa, wymiennik płytowy zamiast wężownicy i ciepła woda raz dziennie, w najcieplejszej porze. Każdy z tych kroków zobaczymy w tej prognozie. <b>Ostateczny SCOP podamy po sezonie</b> – z prawdziwych cykli od jesieni do wiosny.</p>
+<?php else : ?>
+  <p>SCOP policzymy, gdy zbierzemy pierwsze cykle pracy.</p>
+<?php endif; ?>
 
   <h3 class="sdl-bil-h">8. Ciepłomierz – dokładniejszy następca bufora</h3>
   <p>Metoda bufora działa, ale ma swoje ±10–15%. Najdokładniejszym rozwiązaniem jest <b>ciepłomierz</b>: mierzy przepływ wody i temperatury zasilania i powrotu, a z tego liczy energię cieplną w kWh – co do cyklu, bez szacowania ciepła zabranego przez maty.</p>
