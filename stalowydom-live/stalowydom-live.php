@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.64.1
+Version: 1.64.2
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.64.1');
+define('SDL_VER', '1.64.2');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1403,7 +1403,7 @@ function sdl_cop_data() {
    z historii temperatury, brakujące doby (np. XII–połowa I) z rozkładu normalnego 0,6 ± 4 °C (klimat Poznania).
    Zapotrzebowanie CO ∝ (16 °C − t), CWU – średnie zmierzone ciepło na dobę. */
 function sdl_scop_est($D) {
-    return sdl_cached('scop2', function () use ($D) {
+    return sdl_cached('scop3', function () use ($D) {
         $cyc = $D['cycles']; if (!$cyc) return null;
         $Q = [0 => 0, 1 => 0]; $E = [0 => 0, 1 => 0]; $bins = [0 => [], 1 => []]; $dayq = []; $tz = sdl_tz();
         foreach ($cyc as $c) {
@@ -1441,14 +1441,16 @@ function sdl_scop_est($D) {
         $hs = 0; $hd = 0; $wq = 0; $wn = 0; $first = wp_date('Y-m-d', $cyc[0]['ts'], $tz); $last = wp_date('Y-m-d', end($cyc)['ts'], $tz);
         foreach ($dayq as $d => $q) {
             if ($d == $first || $d == $last || empty($q[0]) || !isset($days[$d]['tout'])) continue;
-            $hs += $q[0]; $hd += max(1, 16 - $days[$d]['tout']); $wq += $q[1] ?? 0; $wn++;
+            $hs += $q[0] + ($q[1] ?? 0); $hd += max(1, 16 - $days[$d]['tout']); $wn++;
         }
-        $H = $hd ? $hs / $hd : 2.0; $W = $wn ? $wq / $wn : 0;
+        /* ciepła woda: ok. 10 kWh ciepła na dobę (sierpień 2025 na grzałkach: 9,5 kWh/dobę z prądu = z ciepła);
+           cykle CWU z bufora grzeją też dolną część zbiornika, więc ich ciepło to nie samo zapotrzebowanie CWU */
+        $W = 10.0; $H = $hd ? max(0.5, ($hs - $W * $wn) / $hd) : 2.0;
         $run = function ($shift) use ($T, $H, $W, $at) {
             $qc = 0; $ec = 0; $qw = 0; $ew = 0;
             foreach ($T as $t0) { $t = $t0 + $shift; if ($t0 >= 15) continue;
                 $q = $H * max(0, 16 - $t); $qc += $q; $ec += $q / $at(0, $t); $qw += $W; $ew += $W / $at(1, $t); }
-            return ['co' => $ec ? $qc / $ec : null, 'all' => ($ec + $ew) ? ($qc + $qw) / ($ec + $ew) : null, 'heat' => $qc + $qw, 'el' => $ec + $ew];
+            return ['co' => $ec ? $qc / $ec : null, 'all' => ($ec + $ew) ? ($qc + $qw) / ($ec + $ew) : null, 'cwu_share' => ($qc + $qw) ? $qw / ($qc + $qw) : 0, 'heat' => $qc + $qw, 'el' => $ec + $ew];
         };
         $tab = [];
         foreach ([[-30, -7, 'poniżej −7 °C'], [-7, -3, '−7…−3 °C'], [-3, 1, '−3…+1 °C'], [1, 5, '+1…+5 °C'], [5, 9, '+5…+9 °C'], [9, 15, '+9…+15 °C']] as [$lo, $hi, $lab]) {
@@ -1552,12 +1554,12 @@ add_shortcode('sdl_cop_pomiar', function () {
   <p>SCOP to średnia sprawność z całego sezonu grzewczego: całe ciepło oddane przez pompę od jesieni do wiosny podzielone przez cały zużyty prąd. Jedna liczba, która mówi, ile kilowatogodzin ciepła dostajemy średnio z jednej kilowatogodziny prądu – w mrozie i w odwilży, razem z odszranianiem i ciepłą wodą.</p>
 <?php if ($SC) : ?>
   <div class="sdl-kpis">
-    <div class="sdl-kpi" style="border-top-color:#f59e0b"><div class="sdl-kpi-label">Zmierzone od <?php echo esc_html(wp_date('j.m', $SC['from'], $tz)); ?></div><div class="sdl-kpi-val"><?php echo sdl_num($SC['spf'], 2); ?></div><div class="sdl-kpi-sub"><?php echo sdl_num($SC['heat'], 0); ?> kWh ciepła za <?php echo sdl_num($SC['el'], 0); ?> kWh prądu · dom <?php echo sdl_num($SC['spf_co'], 2); ?>, ciepła woda <?php echo sdl_num($SC['spf_cwu'], 2); ?></div></div>
+    <div class="sdl-kpi" style="border-top-color:#f59e0b"><div class="sdl-kpi-label">Zmierzone od <?php echo esc_html(wp_date('j.m', $SC['from'], $tz)); ?></div><div class="sdl-kpi-val"><?php echo sdl_num($SC['spf'], 2); ?></div><div class="sdl-kpi-sub"><?php echo sdl_num($SC['heat'], 0); ?> kWh ciepła za <?php echo sdl_num($SC['el'], 0); ?> kWh prądu · cykle grzania domu <?php echo sdl_num($SC['spf_co'], 2); ?>, cykle ciepłej wody <?php echo sdl_num($SC['spf_cwu'], 2); ?></div></div>
     <div class="sdl-kpi" style="border-top-color:#22c55e"><div class="sdl-kpi-label">Prognoza SCOP – cały sezon</div><div class="sdl-kpi-val">≈ <?php echo sdl_num($SC['est']['all'], 1); ?></div><div class="sdl-kpi-sub">razem z ciepłą wodą · samo ogrzewanie ≈ <?php echo sdl_num($SC['est']['co'], 1); ?></div></div>
     <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Gdyby zima była o 2 K zimniejsza</div><div class="sdl-kpi-val">≈ <?php echo sdl_num($SC['cold']['all'], 1); ?></div><div class="sdl-kpi-sub">więcej dób w mrozie, gdzie COP jest najniższy</div></div>
   </div>
   <p><b>Zmierzone</b> to suma ciepła ze wszystkich cykli bufora (grzanie domu i ciepła wody) podzielona przez sumę prądu w tych cyklach – czyli prawdziwa sprawność za ostatnie tygodnie, przy średnio <?php echo sdl_num($SC['tavg'], 1); ?> °C na zewnątrz. Na sezon to jeszcze za mało: brakuje mrozów i ciepłych dni wiosny.</p>
-  <p><b>Prognozę sezonu</b> liczymy metodą przedziałów temperatury – tak jak norma, ale na naszych liczbach. Bierzemy temperatury z każdej doby sezonu grzewczego (od września do maja; z ostatnich miesięcy i z poprzedniej zimy, a brakujące doby grudnia i początku stycznia – z typowego klimatu Poznania). Dla każdej doby liczymy, ile ciepła potrzebuje dom (tym więcej, im zimniej) i z jakim COP pompa je wyprodukuje – według naszych zmierzonych cykli. Ciepła woda to stała porcja ciepła na dobę, tyle ile zużywamy teraz.</p>
+  <p><b>Prognozę sezonu</b> liczymy metodą przedziałów temperatury – tak jak norma, ale na naszych liczbach. Bierzemy temperatury z każdej doby sezonu grzewczego (od września do maja; z ostatnich miesięcy i z poprzedniej zimy, a brakujące doby grudnia i początku stycznia – z typowego klimatu Poznania). Dla każdej doby liczymy, ile ciepła potrzebuje dom (tym więcej, im zimniej) i z jakim COP pompa je wyprodukuje – według naszych zmierzonych cykli. Ciepła woda to stała porcja ok. 10 kWh ciepła na dobę – tyle zużywała latem na grzałkach, gdzie kWh prądu to dokładnie kWh ciepła.</p>
   <div class="sdl-table-wrap"><table class="sdl-table">
     <thead><tr><th scope="col">Na zewnątrz</th><th scope="col">Dób w sezonie</th><th scope="col">Udział w cieple na dom</th><th scope="col">Nasz COP (dom)</th></tr></thead>
     <tbody><?php foreach ($SC['tab'] as $r) echo '<tr><td>' . esc_html($r['label']) . '</td><td>' . (int) $r['days'] . '</td><td>' . sdl_num($r['share'], 0) . '%</td><td><b>' . sdl_num($r['cop'], 1) . '</b>' . ($r['meas'] ? '' : ' *') . '</td></tr>'; ?></tbody>
@@ -1568,7 +1570,7 @@ add_shortcode('sdl_cop_pomiar', function () {
   <ul>
     <li><b>Odszranianie w wilgotnej odwilży.</b> Przy −3…+1 °C nasz COP jest prawie taki sam jak przy −6 °C. W tym zakresie powietrze jest najbardziej wilgotne, pompa odszrania się mniej więcej raz na cykl, a ciepło na odszranianie bierze z bufora. A to właśnie odwilż daje u nas najwięcej ciepła w sezonie.</li>
     <li><b>Bufor z wężownicą.</b> Pompa nie grzeje mat bezpośrednio – grzeje zbiornik, z którego ciepło przechodzi przez wężownicę. Żeby za wężownicą była woda o temperaturze potrzebnej matom, zbiornik musi być cieplejszy, a każde 3 K więcej to ok. 7–9% mniej COP.</li>
-    <li><b>Ciepła woda.</b> To dziś ok. <?php echo sdl_num(100 * $SC['spf_cwu_q'] / max(1, $SC['heat']), 0); ?>% całego ciepła, grzana do 47–55 °C, z COP ok. <?php echo sdl_num($SC['spf_cwu'], 1); ?>.</li>
+    <li><b>Ciepła woda.</b> To ok. <?php echo sdl_num(100 * $SC['est']['cwu_share'], 0); ?>% ciepła w sezonie, ale grzana do 47–55 °C – cykle ciepłej wody mają COP ok. <?php echo sdl_num($SC['spf_cwu'], 1); ?>.</li>
     <li><b>Wszystko wliczone.</b> W wyniku jest praca pompy obiegowej, automatyki i czuwanie – katalog podaje samo urządzenie w warunkach badania.</li>
     <li><b>Dokładność metody bufora</b> to ±10–15%. Kontrolnie policzyliśmy COP dwóch cykli z 29.11 także inaczej – z różnicy temperatur na skraplaczu i przepływu wody. Pojedyncze cykle różniły się o 8–14%, ale średnio wyszło prawie to samo (2,2 z bufora wobec 2,3 ze skraplacza).</li>
   </ul>
