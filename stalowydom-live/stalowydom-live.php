@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.64.4
+Version: 1.64.5
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.64.4');
+define('SDL_VER', '1.64.5');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -618,6 +618,8 @@ add_shortcode('sdl_heiko', function ($atts) {
     <div class="sdl-kpi sdl-kpi-year"><div class="sdl-kpi-label"><span data-k="y_label2">Od początku roku</span>: starty</div><div class="sdl-kpi-val"><span data-k="y_starts">–</span></div></div>
     <div class="sdl-kpi sdl-kpi-year"><div class="sdl-kpi-label"><span data-k="y_label3">Od początku roku</span>: czas pracy</div><div class="sdl-kpi-val" data-k="y_run">–</div><div class="sdl-kpi-sub" data-k="y_run_sub"></div></div>
     <div class="sdl-kpi sdl-kpi-year"><div class="sdl-kpi-label"><span data-k="y_label4">Od początku roku</span>: starty na dobę</div><div class="sdl-kpi-val"><span data-k="y_starts_avg">–</span> <small>/ dobę</small></div><div class="sdl-kpi-sub">średnia dobowa</div></div>
+    <?php $SCk = sdl_scop_est(sdl_cop_data()); $sy = (int) wp_date('Y'); if ((int) wp_date('n') < 9) $sy--; ?>
+    <a class="sdl-kpi sdl-kpi-link" href="#scop" onclick="if(window.sdlGoTo){sdlGoTo('scop');return false}" style="border-top-color:#facc15;text-decoration:none;color:inherit" title="SCOP – średnia sprawność pompy w całym sezonie grzewczym: ciepło ÷ prąd. Prognoza z naszych cykli bufora i temperatur sezonu; kliknij, aby zobaczyć wyliczenie."><div class="sdl-kpi-label">SCOP – sezon <?php echo $sy . '/' . substr($sy + 1, 2); ?></div><div class="sdl-kpi-val" style="color:#facc15"><?php echo $SCk ? '≈ ' . sdl_num($SCk['est']['all'], 1) : '–'; ?></div><div class="sdl-kpi-sub"><?php echo $SCk ? 'prognoza · zmierzone od ' . esc_html(wp_date('j.m', $SCk['from'], sdl_tz())) . ': ' . sdl_num($SCk['spf'], 2) : 'zbieramy dane'; ?></div></a>
   </div>
 
   <hr class="sdl-hr">
