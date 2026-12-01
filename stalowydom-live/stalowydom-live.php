@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.65.1
+Version: 1.65.2
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.65.1');
+define('SDL_VER', '1.65.2');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1942,6 +1942,7 @@ add_shortcode('sdl_plan', function () {
   <p>Zmiany wprowadzamy <b>po kolei, co kilka dni</b>, a nie wszystkie naraz. Inaczej nie dałoby się powiedzieć, która zmiana ile dała – ani która odpowiada za ewentualny chłodniejszy pokój czy więcej startów sprężarki. Każdy krok oceniamy na tych samych danych co resztę strony: COP z cykli bufora, liczba startów, czas pracy i temperatury w pokojach, przy podobnej pogodzie.</p>
   <h4 class="sdl-bil-h" id="kalibracja">Krok 0: kalibracja czujników – zanim cokolwiek policzymy</h4>
   <p>Już pierwsza noc z krzywą grzewczą pokazała, że czujniki w instalacji nie mówią tym samym językiem. W zbiorniku siedzą obok siebie czujniki pompy i nasze czujniki Zigbee (wszystkie w tulejach, czyli w wodzie). Czujnik pompy na dole zbiornika pokazuje o ok. 2 K więcej niż czujnik Zigbee 11 cm wyżej – a nawet więcej niż czujnik pompy w połowie zbiornika, co w zbiorniku z ciepłą wodą u góry jest fizycznie niemożliwe. Jeden z czujników zaworu mieszającego wskazuje z kolei temperaturę powietrza w maszynowni, zamiast wody.</p>
+  <p id="tc-pomiar">Późniejsze pomiary złagodziły ten obraz. Czternaście godzin z 1.12.2026 (odczyty co minutę): czujnik pompy na dole pokazuje więcej niż czujnik Zigbee 11 cm wyżej średnio o ok. 1 K – w przerwach i tuż po wyłączeniu pompy o 0,5–1 K, w trakcie ładowania o 1,3–1,9 K. Nadwyżka w trakcie ładowania to głównie sposób odczytu: czujnik Zigbee wysyła nową wartość dopiero po zmianie o 0,5 K, więc przy szybkim wzroście temperatury zostaje w tyle. Czujnik pompy nie ma też opóźnienia – najlepsza zgodność obu przebiegów wychodzi bez przesunięcia w czasie. Zostaje stała różnica ok. 0,5–1 K i dopiero kąpiel wodna pokaże, który z czujników się myli.</p>
   <p>To nie drobiazg: pompa reguluje grzanie na swoim czujniku z dołu zbiornika. Jeśli zawyża on o 2 K, pompa rusza za późno, a maty przez część doby dostają chłodniejszą wodę, niż ustawiliśmy. Dlatego przed oceną kolejnych nastaw kalibrujemy wszystko, co się da wyjąć:</p>
   <ul>
     <li><b>Punkt 0,0 °C – lód z wodą.</b> Naczynie pełne pokruszonego lodu, zalane wodą tylko w szczelinach. To wzorzec praktycznie laboratoryjny: mieszanina lodu i wody ma zawsze 0 °C, niezależnie od tego, co pokazuje jakikolwiek termometr. Odchyłka każdego czujnika to jego poprawka.</li>
