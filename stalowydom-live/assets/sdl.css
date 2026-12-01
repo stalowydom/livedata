@@ -256,3 +256,4 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 .sdl-pump-note{color:#ffb347}
 .sdl-table.sdl-table-text td{white-space:normal;vertical-align:top;line-height:1.5}.sdl-table.sdl-table-lastnum td:last-child{white-space:nowrap;text-align:right}.sdl-table.sdl-table-text td:first-child{min-width:110px}
 a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow .15s}a.sdl-kpi-link:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(250,204,21,.18)}
+@media (max-width:600px){.sdl-table.sdl-table-text,.sdl-table.sdl-table-text tbody,.sdl-table.sdl-table-text tr,.sdl-table.sdl-table-text td{display:block;width:auto}.sdl-table.sdl-table-text thead{display:none}.sdl-table.sdl-table-text tr{border-bottom:1px solid #2c3845;padding:8px 0}.sdl-table.sdl-table-text td{border:0;padding:3px 10px;min-width:0}.sdl-table.sdl-table-lastnum td:last-child{text-align:left;color:#f97316}}
