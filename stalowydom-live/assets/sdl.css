@@ -254,3 +254,4 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 .sdl-pump.is-on{color:#6ee79a}
 .sdl-pump.is-stop{color:#ff9830}
 .sdl-pump-note{color:#ffb347}
+.sdl-table.sdl-table-text td{white-space:normal;vertical-align:top;line-height:1.5}.sdl-table.sdl-table-text td:last-child{white-space:nowrap;text-align:right}

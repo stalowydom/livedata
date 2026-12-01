@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.64.3
+Version: 1.64.4
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.64.3');
+define('SDL_VER', '1.64.4');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2077,7 +2077,7 @@ add_shortcode('sdl_prowadzenie', function () {
   <h4 class="sdl-bil-h" id="przewymiarowanie">Ile kosztuje nas przewymiarowanie?</h4>
   <p>Sprawdziliśmy to na pomiarach z nocy 29.11.2026, przy średnio −5 °C na zewnątrz. Sześć pełnych cykli grzania domu dało według bilansu bufora 27,7 kWh ciepła za 12,9 kWh prądu, czyli <b>COP ok. 2,15</b>. Dom potrzebował wtedy ok. 2,45 kW ciepła (ok. 100 W na każdy stopień różnicy, tyle samo co w obliczeniach projektowych), więc nasza pompa brała na ogrzewanie średnio <b>ok. 1,15 kW prądu</b>. Wcześniej podawaliśmy tu 1,3 kW – to był cały licznik w tym oknie, razem z czuwaniem i cyklem, który zaczął się przed początkiem pomiaru i nie trafił do bilansu.</p>
   <p>Wcześniej napisaliśmy też, że pompa dobrana idealnie zużyłaby o 35–40% mniej prądu. <b>To było za dużo.</b> Przyjęliśmy dla małej pompy COP 3–3,3 z katalogu, ale taki COP jest możliwy bez wężownicy i bez odszraniania w wilgotnym powietrzu – a te dwie rzeczy zostałyby także z mniejszą pompą. Uczciwy rachunek dla −5 °C, w tej samej instalacji:</p>
-  <div class="sdl-table-wrap"><table class="sdl-table">
+  <div class="sdl-table-wrap"><table class="sdl-table sdl-table-text">
     <thead><tr><th scope="col">Co by się zmieniło z pompą ok. 4–5 kW</th><th scope="col">Wpływ na COP</th></tr></thead>
     <tbody>
       <tr><td><b>Bez wahań temperatury w zbiorniku.</b> Dziś pompa ładuje zbiornik w oknie ok. 6 K (start przy zadanej −3 K, stop ok. +3 K). Mała pompa pracowałaby bez przerwy i trzymała zbiornik blisko potrzebnej temperatury – średnio o 2–3 K niżej.</td><td>+5…8%</td></tr>
