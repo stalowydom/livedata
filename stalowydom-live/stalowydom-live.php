@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.64.5
+Version: 1.65.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.64.5');
+define('SDL_VER', '1.65.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2072,6 +2072,36 @@ add_shortcode('sdl_prowadzenie', function () {
   <p class="sdl-note">Punkty krzywej (hydroboks, od <?php echo esc_html(sdl_heiko_krzywa()['since']); ?>): −20 / −10 / −5 / +5 / +10 °C → 44 / 41 / 39 / 35 / 30 °C, przesunięcie 0 K. Odczyty co 5 minut; chwile grzania ciepłej wody (zadana ok. 48 °C) pominięte.</p></div>
   <p><b>Lekcja z tej samej nocy:</b> po zmianie przesunięcia krzywej w aplikacji w chmurze sterownik po cichu wyłączył krzywą grzewczą. Przez 8 godzin pompa grzała ze stałą temperaturą 37 °C, a dom przy −5 °C nie dogrzewał się w pełni. Od tej pory po każdej zmianie w chmurze sprawdzamy pierwszy ekran ustawień ogrzewania w hydroboksie.</p>
   <p><b>Dlaczego nie zwężamy histerezy, żeby woda w zbiorniku była chłodniejsza?</b> Obniżenie temperatury zatrzymania o 1 K poprawiłoby COP tylko o ok. 1–1,5 %, a zbiornik mieściłby o ok. 20 % mniej ciepła na cykl – czyli o ok. 25 % więcej startów, a każdy start to znowu rozpędzanie sprężarki. Ciekawe, że według tabeli producenta (niżej) w mrozie COP prawie nie zależy od obrotów: przy −7 °C i wodzie 35 °C to ok. 3,0 przy 36 Hz i 3,4 przy 76 Hz. Najwięcej daje niższa temperatura wody – dlatego następne kroki dotyczą zbiornika i wężownicy, a nie samych obrotów.</p>
+  <h3 class="sdl-bil-h" id="punkt-biwalentny">Punkt biwalentny – kiedy sama pompa przestaje wystarczać</h3>
+  <p><b>Punkt biwalentny</b> to temperatura na zewnątrz, poniżej której pompa ciepła nie pokrywa już całego zapotrzebowania domu i musi jej pomóc drugie źródło – grzałka, kocioł albo kominek z płaszczem wodnym. To jedno z pierwszych pojęć przy doborze pompy i warto je rozumieć, zanim spojrzy się na tabelę mocy.</p>
+  <h4 class="sdl-bil-h">Jak go wyznaczyć</h4>
+  <p>Na jednym wykresie, z temperaturą zewnętrzną na osi poziomej, rysujemy dwie linie:</p>
+  <ul>
+    <li><b>Zapotrzebowanie domu</b> – w przybliżeniu prosta: pełna moc z obliczeń projektowych przy temperaturze projektowej (u nas 3,6 kW przy −18 °C) i zero przy granicy grzania, zwykle ok. +15 °C.</li>
+    <li><b>Moc pompy</b> – krzywa z tabel producenta dla naszej temperatury wody. Moc pompy powietrznej spada razem z temperaturą powietrza. Do punktu biwalentnego bierzemy krzywą dla <b>najwyższych</b> obrotów sprężarki.</li>
+  </ul>
+  <p>Tam, gdzie linie się przecinają, jest punkt biwalentny. W Polsce dobór zwykle celuje w okolice −5…−8 °C: mniejsza pompa jest tańsza i dłużej pracuje bez przerw, a dni z większym mrozem jest w sezonie niewiele.</p>
+  <h4 class="sdl-bil-h">Tryby pracy</h4>
+  <div class="sdl-table-wrap"><table class="sdl-table sdl-table-text">
+    <thead><tr><th scope="col">Tryb</th><th scope="col">Na czym polega</th></tr></thead>
+    <tbody>
+      <tr><td><b>Monowalentny</b></td><td>Pompa sama pokrywa 100% mocy także w najzimniejszy dzień. Najdroższa w zakupie i przez większą część sezonu przewymiarowana.</td></tr>
+      <tr><td><b>Monoenergetyczny</b></td><td>Drugim źródłem jest grzałka elektryczna, która dokłada w mrozy. Najczęstszy wariant w domach jednorodzinnych.</td></tr>
+      <tr><td><b>Biwalentny równoległy</b></td><td>Poniżej punktu biwalentnego pompa dalej pracuje, a drugie źródło tylko dokłada. Przy punkcie ok. −5 °C pompa daje orientacyjnie 95–98% ciepła w roku, bo godzin poniżej −5 °C jest mało.</td></tr>
+      <tr><td><b>Biwalentny alternatywny</b></td><td>Poniżej punktu biwalentnego pompa się wyłącza i grzeje tylko drugie źródło (zwykle kocioł). Ma sens przy wysokiej temperaturze wody. Pompa daje wtedy mniejszą część ciepła, rzędu 85–90%.</td></tr>
+      <tr><td><b>Częściowo równoległy</b></td><td>Połączenie dwóch poprzednich: od punktu biwalentnego pracują oba źródła, a poniżej dolnej granicy pracy pompy – już tylko drugie.</td></tr>
+    </tbody>
+  </table></div>
+  <h4 class="sdl-bil-h">Pułapki</h4>
+  <ul>
+    <li><b>Moc w katalogu to zwykle moc bez odszraniania.</b> Przy −2…+5 °C i wilgotnym powietrzu realna moc jest o kilka do kilkunastu procent niższa.</li>
+    <li><b>Pompa inwerterowa ma kilka krzywych</b> – dla najniższych, nominalnych i najwyższych obrotów. Do punktu biwalentnego bierze się najwyższe, do oceny pracy cyklami – najniższe.</li>
+    <li><b>Punkt biwalentny z etykiety energetycznej to co innego.</b> Norma EN 14825, z której liczy się SCOP, przyjmuje go umownie (dla klimatu umiarkowanego nie niżej niż +2 °C, dla zimnego nie niżej niż −7 °C). Nie wynika z naszego domu.</li>
+  </ul>
+  <h4 class="sdl-bil-h" id="punkt-biwalentny-u-nas">A u nas?</h4>
+  <p>Dom potrzebuje ok. 100 W na każdy stopień różnicy temperatur – przy −15 °C ok. 3,4 kW. Heiko Thermal 15 na najwyższych obrotach daje wtedy 8,0 kW przy wodzie 35 °C i 6,2 kW nawet przy wodzie 55 °C. Linie zbliżają się do siebie dopiero w okolicach −25 °C, a to już ekstrapolacja poza tabele producenta (dane kończą się na −15 °C) i temperatura, której przy domu praktycznie nie notujemy. <b>Punktu biwalentnego w praktyce nie mamy</b> – pracujemy monowalentnie, a grzałki w zbiorniku zostają tylko jako zabezpieczenie.</p>
+  <p>U nas liczy się punkt odwrotny: temperatura, przy której <b>najniższe</b> obroty dają dokładnie tyle, ile dom potrzebuje. Przy wodzie 35 °C to ok. −15 °C (3,4 kW wobec 3,4 kW). Przy naszej wodzie ok. 40 °C najniższa moc jest mniejsza i ten punkt przesuwa się do ok. −13…−14 °C. <b>Powyżej tej temperatury – czyli praktycznie przez cały sezon – pompa musi pracować cyklami</b> i ładować zbiornik. Dokładnie to widać w pomiarach: cykle po 45–55 minut przy −2…−6 °C. Po dołączeniu garażu zapotrzebowanie mniej więcej się podwoi i ten punkt przesunie się do ok. −4 °C – w mrozy pompa zacznie pracować bez przerw. Ile kosztuje nas dzisiejszy nadmiar mocy, liczymy <a href="#przewymiarowanie">niżej</a>.</p>
+
   <h3 class="sdl-bil-h" id="jaka-pompa">Jaka pompa wystarczyłaby temu domowi?</h3>
   <p>Z pomiarów wychodzi, że dom traci ok. 97 W na każdy stopień różnicy między wnętrzem (20 °C) a temperaturą na zewnątrz – doba przy −1 °C to ok. 49 kWh ciepła. Przy −5,8 °C to ok. 2,5 kW, przy −17 °C ok. 3,6 kW, czyli tyle, ile pokazało obliczenie projektowe (OZC: 3,4–3,6 kW).</p>
   <?php echo sdl_heiko_moce_html(); ?>
@@ -2079,7 +2109,7 @@ add_shortcode('sdl_prowadzenie', function () {
   <h4 class="sdl-bil-h" id="przewymiarowanie">Ile kosztuje nas przewymiarowanie?</h4>
   <p>Sprawdziliśmy to na pomiarach z nocy 29.11.2026, przy średnio −5 °C na zewnątrz. Sześć pełnych cykli grzania domu dało według bilansu bufora 27,7 kWh ciepła za 12,9 kWh prądu, czyli <b>COP ok. 2,15</b>. Dom potrzebował wtedy ok. 2,45 kW ciepła (ok. 100 W na każdy stopień różnicy, tyle samo co w obliczeniach projektowych), więc nasza pompa brała na ogrzewanie średnio <b>ok. 1,15 kW prądu</b>. Wcześniej podawaliśmy tu 1,3 kW – to był cały licznik w tym oknie, razem z czuwaniem i cyklem, który zaczął się przed początkiem pomiaru i nie trafił do bilansu.</p>
   <p>Wcześniej napisaliśmy też, że pompa dobrana idealnie zużyłaby o 35–40% mniej prądu. <b>To było za dużo.</b> Przyjęliśmy dla małej pompy COP 3–3,3 z katalogu, ale taki COP jest możliwy bez wężownicy i bez odszraniania w wilgotnym powietrzu – a te dwie rzeczy zostałyby także z mniejszą pompą. Uczciwy rachunek dla −5 °C, w tej samej instalacji:</p>
-  <div class="sdl-table-wrap"><table class="sdl-table sdl-table-text">
+  <div class="sdl-table-wrap"><table class="sdl-table sdl-table-text sdl-table-lastnum">
     <thead><tr><th scope="col">Co by się zmieniło z pompą ok. 4–5 kW</th><th scope="col">Wpływ na COP</th></tr></thead>
     <tbody>
       <tr><td><b>Bez wahań temperatury w zbiorniku.</b> Dziś pompa ładuje zbiornik w oknie ok. 6 K (start przy zadanej −3 K, stop ok. +3 K). Mała pompa pracowałaby bez przerwy i trzymała zbiornik blisko potrzebnej temperatury – średnio o 2–3 K niżej.</td><td>+5…8%</td></tr>
