@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.64.0
+Version: 1.64.1
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.64.0');
+define('SDL_VER', '1.64.1');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1403,13 +1403,13 @@ function sdl_cop_data() {
    z historii temperatury, brakujące doby (np. XII–połowa I) z rozkładu normalnego 0,6 ± 4 °C (klimat Poznania).
    Zapotrzebowanie CO ∝ (16 °C − t), CWU – średnie zmierzone ciepło na dobę. */
 function sdl_scop_est($D) {
-    return sdl_cached('scop1', function () use ($D) {
+    return sdl_cached('scop2', function () use ($D) {
         $cyc = $D['cycles']; if (!$cyc) return null;
         $Q = [0 => 0, 1 => 0]; $E = [0 => 0, 1 => 0]; $bins = [0 => [], 1 => []]; $dayq = []; $tz = sdl_tz();
         foreach ($cyc as $c) {
             if (empty($c['el'])) continue;
             $k = $c['kind'] ? 1 : 0; $q = $c['cop'] * $c['el'];
-            $Q[$k] += $q; $E[$k] += $c['el'];
+            $Q[$k] += $q; $E[$k] += $c['el']; $tw = ($tw ?? 0) + $c['tout'] * $c['el'];
             $b = (int) (floor(($c['tout'] + 7) / 3) * 3 - 7);
             $bins[$k][$b]['q'] = ($bins[$k][$b]['q'] ?? 0) + $q; $bins[$k][$b]['e'] = ($bins[$k][$b]['e'] ?? 0) + $c['el'];
             $d = wp_date('Y-m-d', $c['ts'], $tz); $dayq[$d][$k] = ($dayq[$d][$k] ?? 0) + $q;
@@ -1459,7 +1459,7 @@ function sdl_scop_est($D) {
         }
         $qt = array_sum(array_column($tab, 'q')); foreach ($tab as &$r) $r['share'] = $qt ? 100 * $r['q'] / $qt : 0; unset($r);
         return ['spf' => ($Q[0] + $Q[1]) / ($E[0] + $E[1]), 'spf_co' => $E[0] ? $Q[0] / $E[0] : null, 'spf_cwu' => $E[1] ? $Q[1] / $E[1] : null, 'spf_cwu_q' => $Q[1],
-                'heat' => $Q[0] + $Q[1], 'el' => $E[0] + $E[1], 'from' => $cyc[0]['ts'], 'to' => end($cyc)['ts'],
+                'heat' => $Q[0] + $Q[1], 'el' => $E[0] + $E[1], 'tavg' => $tw / ($E[0] + $E[1]), 'from' => $cyc[0]['ts'], 'to' => end($cyc)['ts'],
                 'est' => $run(0), 'cold' => $run(-2), 'miss' => $miss, 'tab' => $tab, 'H' => $H, 'W' => $W];
     }, 1800);
 }
@@ -1556,7 +1556,7 @@ add_shortcode('sdl_cop_pomiar', function () {
     <div class="sdl-kpi" style="border-top-color:#22c55e"><div class="sdl-kpi-label">Prognoza SCOP – cały sezon</div><div class="sdl-kpi-val">≈ <?php echo sdl_num($SC['est']['all'], 1); ?></div><div class="sdl-kpi-sub">razem z ciepłą wodą · samo ogrzewanie ≈ <?php echo sdl_num($SC['est']['co'], 1); ?></div></div>
     <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Gdyby zima była o 2 K zimniejsza</div><div class="sdl-kpi-val">≈ <?php echo sdl_num($SC['cold']['all'], 1); ?></div><div class="sdl-kpi-sub">więcej dób w mrozie, gdzie COP jest najniższy</div></div>
   </div>
-  <p><b>Zmierzone</b> to suma ciepła ze wszystkich cykli bufora (grzanie domu i ciepła wody) podzielona przez sumę prądu w tych cyklach – czyli prawdziwa sprawność za ostatnie tygodnie, przy średnio ok. 0…+3 °C na zewnątrz. Na sezon to jeszcze za mało: brakuje mrozów i ciepłych dni wiosny.</p>
+  <p><b>Zmierzone</b> to suma ciepła ze wszystkich cykli bufora (grzanie domu i ciepła wody) podzielona przez sumę prądu w tych cyklach – czyli prawdziwa sprawność za ostatnie tygodnie, przy średnio <?php echo sdl_num($SC['tavg'], 1); ?> °C na zewnątrz. Na sezon to jeszcze za mało: brakuje mrozów i ciepłych dni wiosny.</p>
   <p><b>Prognozę sezonu</b> liczymy metodą przedziałów temperatury – tak jak norma, ale na naszych liczbach. Bierzemy temperatury z każdej doby sezonu grzewczego (od września do maja; z ostatnich miesięcy i z poprzedniej zimy, a brakujące doby grudnia i początku stycznia – z typowego klimatu Poznania). Dla każdej doby liczymy, ile ciepła potrzebuje dom (tym więcej, im zimniej) i z jakim COP pompa je wyprodukuje – według naszych zmierzonych cykli. Ciepła woda to stała porcja ciepła na dobę, tyle ile zużywamy teraz.</p>
   <div class="sdl-table-wrap"><table class="sdl-table">
     <thead><tr><th scope="col">Na zewnątrz</th><th scope="col">Dób w sezonie</th><th scope="col">Udział w cieple na dom</th><th scope="col">Nasz COP (dom)</th></tr></thead>
@@ -1572,7 +1572,7 @@ add_shortcode('sdl_cop_pomiar', function () {
     <li><b>Wszystko wliczone.</b> W wyniku jest praca pompy obiegowej, automatyki i czuwanie – katalog podaje samo urządzenie w warunkach badania.</li>
     <li><b>Dokładność metody bufora</b> to ±10–15%. Kontrolnie policzyliśmy COP dwóch cykli z 29.11 także inaczej – z różnicy temperatur na skraplaczu i przepływu wody. Pojedyncze cykle różniły się o 8–14%, ale średnio wyszło prawie to samo (2,2 z bufora wobec 2,3 ze skraplacza).</li>
   </ul>
-  <p>Dlatego plan optymalizacyjny (punkt 5) celuje w temperaturę wody: niższa krzywa, wymiennik płytowy zamiast wężownicy i ciepła woda raz dziennie, w najcieplejszej porze. Każdy z tych kroków zobaczymy w tej prognozie. <b>Ostateczny SCOP podamy po sezonie</b> – z prawdziwych cykli od jesieni do wiosny.</p>
+  <p>Dlatego <a href="#plan-optymalizacyjny">plan optymalizacyjny</a> celuje w temperaturę wody: niższa krzywa, wymiennik płytowy zamiast wężownicy i ciepła woda raz dziennie, w najcieplejszej porze. Każdy z tych kroków zobaczymy w tej prognozie. <b>Ostateczny SCOP podamy po sezonie</b> – z prawdziwych cykli od jesieni do wiosny.</p>
 <?php else : ?>
   <p>SCOP policzymy, gdy zbierzemy pierwsze cykle pracy.</p>
 <?php endif; ?>
