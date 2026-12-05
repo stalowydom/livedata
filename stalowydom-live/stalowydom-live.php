@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.65.2
+Version: 1.65.3
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.65.2');
+define('SDL_VER', '1.65.3');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -489,7 +489,7 @@ function sdl_summary_heiko($dev = 'heiko') {
         . (isset($L['today_co'], $L['today_cwu']) ? ' (ogrzewanie CO ' . sdl_num($L['today_co']) . ' kWh, ciepła woda CWU ' . sdl_num($L['today_cwu']) . ' kWh)' : '')
         . '; wczoraj: ' . sdl_kwh_txt(sdl_day_val($daily, $yday)) . '.';
     $t[] = 'Bieżący miesiąc (do dziś): ' . sdl_num($mc, 0) . ' kWh; poprzedni miesiąc: ' . sdl_num($mp, 0) . ' kWh.';
-    if (isset($v['noel_top'])) $t[] = 'Bufor NOEL 700 l – góra ' . sdl_num($v['noel_top']) . ' °C, środek ' . sdl_num($v['noel_mid'] ?? null) . ' °C, dół ' . sdl_num($v['noel_bot'] ?? null) . ' °C.';
+    if (isset($v['noel_top'])) $t[] = 'Bufor NOEL 625 l – góra ' . sdl_num($v['noel_top']) . ' °C, środek ' . sdl_num($v['noel_mid'] ?? null) . ' °C, dół ' . sdl_num($v['noel_bot'] ?? null) . ' °C.';
     $F = sdl_frost($v['outdoor'] ?? null, $v['rh_out'] ?? null, $v['tp'] ?? null, ($v['power'] ?? 0) > 300);
     if ($F) $t[] = 'Warunki szronienia: wilgotność na zewnątrz ' . sdl_num($F['rh'], 0) . ' %, woda w powietrzu ' . sdl_num($F['ah']) . ' g/m³, punkt rosy ' . sdl_num($F['dew']) . ' °C, punkt szronu ' . sdl_num($F['frost']) . ' °C, parownik ' . sdl_num($F['ts']) . ' °C' . ($F['est'] ? ' (szacunek)' : '') . ', potencjał szronienia ' . sdl_num($F['pot']) . ' g/m³ (' . sdl_frost_level($F['pot']) . ').';
     if (isset($L['year_kwh'])) $t[] = 'Starty na dobę: średnio ' . sdl_num($L['starts_week_avg'] ?? null) . ' w tym tygodniu i ' . sdl_num($L['starts_month_avg'] ?? null) . ' w tym miesiącu; wczoraj ' . sdl_num($L['starts_yday'] ?? null, 0) . '. Od ' . esc_html($L['year_since'] ?? '') . ': zużycie ' . sdl_num($L['year_kwh'], 0) . ' kWh, ' . sdl_num($L['year_starts'] ?? null, 0) . ' startów (średnio ' . sdl_num($L['year_starts_avg'] ?? null) . ' na dobę), czas pracy sprężarki ' . sdl_num($L['year_run_h'] ?? null, 0) . ' h.';
@@ -521,7 +521,7 @@ function sdl_summary_dom() {
     $li[] = 'Cały dom: moc pobierana teraz ' . sdl_num(isset($dv['power']) ? $dv['power'] / 1000 : null, 2) . ' kW; zużycie dziś ' . sdl_num($d['dom']['today_kwh'] ?? null) . ' kWh; ostatnie 30 dni ' . sdl_num($s30('dom'), 0) . ' kWh. Na zewnątrz ' . sdl_num($dv['outdoor'] ?? ($hv['outdoor'] ?? null)) . ' °C.';
     $li[] = 'Pompa ciepła Heiko 15 kW: moc teraz ' . sdl_num($hv['power'] ?? null, 0) . ' W; dziś ' . sdl_kwh_txt($d['heiko']['today_kwh'] ?? null)
         . (isset($d['heiko']['today_co'], $d['heiko']['today_cwu']) ? ' (CO ' . sdl_num($d['heiko']['today_co']) . ' / CWU ' . sdl_num($d['heiko']['today_cwu']) . ' kWh)' : '') . '; starty dziś ' . sdl_num($hv['starts'] ?? null, 0) . '; odszraniania dziś ' . sdl_num($hv['defrost_n'] ?? null, 0) . '.';
-    $li[] = 'Bufor NOEL 700 l: góra ' . sdl_num($hv['noel_top'] ?? null) . ' °C, środek ' . sdl_num($hv['noel_mid'] ?? null) . ' °C, dół ' . sdl_num($hv['noel_bot'] ?? null) . ' °C.';
+    $li[] = 'Bufor NOEL 625 l: góra ' . sdl_num($hv['noel_top'] ?? null) . ' °C, środek ' . sdl_num($hv['noel_mid'] ?? null) . ' °C, dół ' . sdl_num($hv['noel_bot'] ?? null) . ' °C.';
     $li[] = 'Rekuperator reQnet: wymiana powietrza ' . sdl_num($rv['flow_in'] ?? null, 0) . ' / ' . sdl_num($rv['flow_out'] ?? null, 0) . ' m³/h (nawiew / wyciąg); czerpnia ' . sdl_num($rv['czerpnia'] ?? null) . ' °C, nawiew ' . sdl_num($rv['nawiew'] ?? null) . ' °C, wyciąg ' . sdl_num($rv['wyciag'] ?? null) . ' °C, wyrzutnia ' . sdl_num($rv['wyrzutnia'] ?? null) . ' °C; moc ' . sdl_num($rv['power'] ?? null, 0) . ' W; dziś ' . sdl_kwh_txt($d['reqnet']['today_kwh'] ?? null) . '.';
     $li[] = 'Maty kapilarne (temperatury pomieszczeń): salon ' . sdl_num($mv['salon'] ?? null) . ' °C, sypialnia ' . sdl_num($mv['sypialnia'] ?? null) . ' °C, łazienka ' . sdl_num($mv['lazienka'] ?? null) . ' °C; punkt rosy ' . sdl_num($mv['rosa'] ?? null) . ' °C. Zawór mieszający: temperatura zadana ' . sdl_num($mv['zawor_zadana'] ?? null, 0) . ' °C, zasilanie mat ' . sdl_num($mv['zawor_temp'] ?? null) . ' °C, powrót z mat ' . sdl_num($mv['zawor_powrot'] ?? null) . ' °C, woda w buforze przy wężownicy ' . sdl_num($mv['zawor_co'] ?? null) . ' °C, woda z wężownicy przed zaworem ' . sdl_num($mv['zawor_przed'] ?? null) . ' °C, otwarcie zaworu ' . sdl_num($mv['zawor_otwarcie'] ?? null, 0) . ' %.';
     $li[] = 'Pompa cyrkulacyjna CWU: dziś ' . sdl_kwh_txt($d['pompa_cwu']['today_kwh'] ?? null) . '; czas pracy dziś ' . sdl_dur_txt($cv['run_h'] ?? null) . ', wczoraj ' . sdl_dur_txt($cv['run_h_yday'] ?? null) . '; włączeń dziś ' . sdl_num($cv['starts'] ?? null, 0) . ', wczoraj ' . sdl_num($d['pompa_cwu']['starts_yday'] ?? null, 0) . '.';
@@ -578,7 +578,7 @@ function sdl_enqueue() {
 }
 
 add_shortcode('sdl_heiko', function ($atts) {
-    $a = shortcode_atts(['device' => 'heiko', 'tank' => 'Bufor NOEL 700 l'], $atts);
+    $a = shortcode_atts(['device' => 'heiko', 'tank' => 'Bufor NOEL 625 l'], $atts);
     if (!sdl_key_ok($a['device'])) return '';
     sdl_enqueue();
     ob_start(); ?>
@@ -736,7 +736,7 @@ add_shortcode('sdl_heiko', function ($atts) {
     <div class="sdl-canvas sdl-canvas-sm"><canvas data-chart="dailytemp" role="img" aria-label="Najniższa, średnia i najwyższa temperatura zewnętrzna w kolejnych dniach"></canvas></div>
     <p class="sdl-note">Pomarańczowy – ogrzewanie domu (CO), niebieski – podgrzewanie ciepłej wody (CWU); podział liczymy od 22.11.2026. Po najechaniu na słupek widać zużycie oraz najniższą i najwyższą temperaturę zewnętrzną z tego dnia.</p>
   </div>
-  <?php echo sdl_rotate_hint(); echo sdl_sr_block(sdl_summary_heiko($a['device'])); echo sdl_dataset_ld('Pompa ciepła Heiko Thermal 15 kW – dane na żywo', 'Moc, zużycie energii (z podziałem na ogrzewanie CO i ciepłą wodę CWU), temperatury bufora NOEL 700 l, starty i odszraniania pompy ciepła powietrze–woda w domu z kontenerów pod Poznaniem. Odczyty co 5 minut.', ['moc [W]', 'zużycie energii [kWh]', 'zużycie CO i CWU [kWh]', 'temperatura zewnętrzna [°C]', 'temperatury bufora [°C]', 'starty sprężarki', 'odszraniania', 'energia w czuwaniu [kWh]']); ?>
+  <?php echo sdl_rotate_hint(); echo sdl_sr_block(sdl_summary_heiko($a['device'])); echo sdl_dataset_ld('Pompa ciepła Heiko Thermal 15 kW – dane na żywo', 'Moc, zużycie energii (z podziałem na ogrzewanie CO i ciepłą wodę CWU), temperatury bufora NOEL 625 l, starty i odszraniania pompy ciepła powietrze–woda w domu z kontenerów pod Poznaniem. Odczyty co 5 minut.', ['moc [W]', 'zużycie energii [kWh]', 'zużycie CO i CWU [kWh]', 'temperatura zewnętrzna [°C]', 'temperatury bufora [°C]', 'starty sprężarki', 'odszraniania', 'energia w czuwaniu [kWh]']); ?>
   <?php echo sdl_footer_note(); ?>
 </div>
 <?php
@@ -818,7 +818,7 @@ add_shortcode('sdl_dom', function ($atts) {
     <?php
     echo sdl_dom_row('HEIKO', 'sdl-n-heiko', 'Pompa ciepła 15 kW', 'Powietrze–woda, sterowana lokalnie z Home Assistant.',
         [['Teraz', '<span data-d="heiko_mode">' . esc_html(sdl_heiko_mode_txt()) . '</span>'], ['Sprężarka', sdl_v('heiko', 'hz', 'Hz', 0)], ['Harmonogram', '<span data-d="heiko_sched">' . esc_html(sdl_heiko_sched_txt()) . '</span>'], 'br', ['Moc teraz', sdl_v('heiko', 'power', 'W', 0)], ['Wczoraj', '<span data-d="heiko_yday">–</span> kWh'], ['Dziś: CO / CWU', '<span data-d="heiko_co">–</span> / <span data-d="heiko_cwu">–</span> kWh'], ['Starty dziś', sdl_v('heiko', 'starts', '', 0)], ['<span data-d="heiko_mcur_name">Ten miesiąc</span>', '<span data-d="heiko_mcur">–</span> kWh'], ['<span data-d="heiko_mprev_name">Poprzedni miesiąc</span>', '<span data-d="heiko_mprev">–</span> kWh'], ['Odszranianie dziś', '<span data-d="heiko_defrost">–</span>'], ['Zasilanie z PC', sdl_v('heiko', 'supply', '°C'), 'running']], $heiko);
-    echo sdl_dom_row('NOEL', 'sdl-n-noel', 'Bufor 700 l z wężownicą CWU', 'Woda grzewcza z pompy, wężownica CWU i wężownica mat kapilarnych.',
+    echo sdl_dom_row('NOEL', 'sdl-n-noel', 'Bufor 625 l z wężownicą CWU', 'Woda grzewcza z pompy, wężownica CWU i wężownica mat kapilarnych.',
         [['Góra', sdl_v('heiko', 'noel_top', '°C')], ['Środek', sdl_v('heiko', 'noel_mid', '°C')], ['Dół', sdl_v('heiko', 'noel_bot', '°C')]], $heiko);
     echo sdl_dom_row('reQnet', '', 'Rekuperator entalpiczny', 'Wentylacja z odzyskiem ciepła i wilgoci.',
         [['Wymiana powietrza (nawiew / wyciąg)', sdl_v('reqnet', 'flow_in', '', 0) . ' / ' . sdl_v('reqnet', 'flow_out', 'm³/h', 0)], 'br',
@@ -1167,13 +1167,13 @@ add_shortcode('sdl_grzalki', function () {
     echo $kpi('Grudzień 2025 – grzałki', '61', 'kWh/dobę', '1 546 kWh w 25 dni, najwięcej 92 kWh w dobę', sdl_yt($B, 1327, 'film'), '#7c8794');
     echo $kpi('Styczeń 2026 – pompa', '33', 'kWh/dobę', '1 059 kWh w miesiącu (mediana 34,3), mrozy do −13 °C', sdl_yt($B, 861, 'film'));
     echo $kpi('O połowę mniej prądu', 'COP ≈ 2', '', 'przy ok. −12 °C, z porównania grzałek i pompy', sdl_yt($B, 1384, 'film'));
-    echo $kpi('Przy ok. 0 °C', 'COP ≈ 3', '', '700 l wody o 8 °C cieplej = 6,5 kWh ciepła za 2 kWh prądu', sdl_yt($A, 2088, 'film'));
+    echo $kpi('Przy ok. 0 °C', 'COP ≈ 3', '', '625 l wody o 8 °C cieplej = 5,8 kWh ciepła za 2 kWh prądu', sdl_yt($A, 2088, 'film'));
     echo $kpi('Starty sprężarki', '15', 'na dobę', 'średnio w styczniu, najwięcej 23 – czyli najwyżej raz na godzinę', sdl_yt($B, 1143, 'film'));
     ?>
   </div>
   <h3 class="sdl-bil-h">Ile mocy naprawdę potrzebuje ten dom</h3>
   <p class="sdl-bil-calc">Z grzałek da się to policzyć wprost. W najzimniejsze dni przed Wigilią 2025 (ok. −10 °C) grzałki zużyły 92 kWh na dobę. Ciepła woda brała wtedy ok. 10 kWh (w sierpniu, bez ogrzewania, średnio 9,5 kWh na dobę). Zostaje 82 kWh na ogrzewanie, czyli <b>ok. 3,4 kW</b> przez całą dobę. <?php echo sdl_yt($A, 1358, 'liczę to w filmie'); ?></p>
-  <p>Dlatego pompa 15 kW w tym domu wcale się nie męczy: pracuje długo i spokojnie na bufor 700 l, zamiast co chwilę się włączać. Więcej o tym, skąd się biorą te liczby i ile według obliczeń traci dom, jest na <a href="/projekt/">stronie projektu</a>.</p>
+  <p>Dlatego pompa 15 kW w tym domu wcale się nie męczy: pracuje długo i spokojnie na bufor 625 l, zamiast co chwilę się włączać. Więcej o tym, skąd się biorą te liczby i ile według obliczeń traci dom, jest na <a href="/projekt/">stronie projektu</a>.</p>
   <h3 class="sdl-bil-h">„Pompa stanęła na mrozie”? Nie mróz, tylko prąd</h3>
   <p>Na początku lutego 2026, przy −15 °C, rano pompa stała. Nie zamarzła – w sieci było kilka bardzo krótkich zaników napięcia, po których elektronika weszła w tryb awaryjny. Wystarczyło ją wyłączyć i włączyć. Przy mrozie pracowała cały czas bez grzałek, a bufor zdążył przez ten czas utrzymać ciepło w domu. <?php echo sdl_yt($B, 60, 'opowiadam o tym'); ?></p>
   <h3 class="sdl-bil-h">Prognoza do sprawdzenia: styczeń 2027</h3>
@@ -1199,7 +1199,7 @@ add_shortcode('sdl_cop', function () {
   <div class="sdl-kpis">
     <div class="sdl-kpi"><div class="sdl-kpi-label">Przy ok. −10…−12 °C</div><div class="sdl-kpi-val">≈ 1,9–2</div><div class="sdl-kpi-sub">porównanie zużycia grzałek i pompy przy podobnych mrozach</div><div class="sdl-kpi-sub"><?php echo sdl_yt($B, 1384, 'film'); ?></div></div>
     <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Punkt biwalentny, ok. −7 °C</div><div class="sdl-kpi-val">≈ 2,3–2,6</div><div class="sdl-kpi-sub">szacunek – wartość pośrednia między dwoma pomiarami obok, nie pomiar</div></div>
-    <div class="sdl-kpi"><div class="sdl-kpi-label">Przy ok. 0 °C</div><div class="sdl-kpi-val">≈ 3</div><div class="sdl-kpi-sub">bufor 700 l ogrzany o 8 °C: 6,5 kWh ciepła za 2 kWh prądu</div><div class="sdl-kpi-sub"><?php echo sdl_yt($A, 2088, 'film'); ?></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Przy ok. 0 °C</div><div class="sdl-kpi-val">≈ 3</div><div class="sdl-kpi-sub">bufor 625 l ogrzany o 8 °C: 5,8 kWh ciepła za 2 kWh prądu</div><div class="sdl-kpi-sub"><?php echo sdl_yt($A, 2088, 'film'); ?></div></div>
   </div>
   <p>Punkt biwalentny to temperatura zewnętrzna, poniżej której sama pompa przestaje wystarczać i trzeba ją wspierać (np. grzałką). W naszym klimacie przyjmuje się go zwykle w okolicach −7 °C – i to jest też jeden ze standardowych punktów, w których bada się pompy (A-7/W35). Nasza pompa 15 kW przy tej temperaturze ma jeszcze ogromny zapas mocy, więc w praktyce pracuje bez grzałki nawet w największe mrozy.</p>
 
@@ -1242,11 +1242,29 @@ add_shortcode('sdl_cop', function () {
 });
 
 /* ---------- COP z cykli bufora: bilans energii zbiornika NOEL (bez ciepłomierza) ----------
-   Ciepło cyklu = przyrost energii w buforze (0,738 kWh/K ≈ 635 l wody, średnia z trzech czujników)
+   Ciepło cyklu = przyrost energii w buforze (0,727 kWh/K = 625 l wody netto, średnia z trzech czujników)
    + ciepło oddane w tym czasie na maty (z tempa stygnięcia bufora przed i po cyklu). Prąd = przyrost licznika pompy.
    Cykle zapisujemy jako urządzenie heiko_cop (metryki cop, tout, kind 0=CO/1=CWU, el, dur, tb, te) – zaczytane z HA
    (dokładność 1 min) albo wykrywane tutaj z odczytów co 5 min. */
-define('SDL_TANK_KWH_K', 0.738);
+define('SDL_TANK_KWH_K', 0.727);
+
+/* Jednorazowo (1.65.3): zapisane cykle COP liczono z 0,738 kWh/K (635 l); pojemność netto to 625 l = 0,727 kWh/K.
+   Ciepło z bufora = (te − tb) · k, więc COP_nowy = COP − (te − tb) · 0,011 / prąd cyklu. */
+add_action('init', function () {
+    if (get_option('sdl_cop_rescale_625')) return;
+    global $wpdb; $t = sdl_table();
+    $rows = $wpdb->get_results("SELECT ts, metric, value FROM $t WHERE device='heiko_cop' AND metric IN ('cop','el','tb','te')");
+    $c = [];
+    foreach ($rows as $r) $c[$r->ts][$r->metric] = (float) $r->value;
+    $n = 0;
+    foreach ($c as $ts => $m) {
+        if (!isset($m['cop'], $m['el'], $m['tb'], $m['te']) || $m['el'] <= 0) continue;
+        $new = round($m['cop'] - ($m['te'] - $m['tb']) * (0.738 - 0.727) / $m['el'], 2);
+        $wpdb->update($t, ['value' => $new], ['device' => 'heiko_cop', 'metric' => 'cop', 'ts' => $ts], ['%f'], ['%s', '%s', '%s']);
+        $n++;
+    }
+    update_option('sdl_cop_rescale_625', $n . ' @ ' . gmdate('c'), false);
+});
 
 function sdl_cop_catalog() {
     /* instrukcja Heiko Thermal 15, tabela wydajności grzewczej, sprężarka 49 Hz (typowa modulacja) */
@@ -1503,18 +1521,19 @@ add_shortcode('sdl_cop_pomiar', function () {
   <p class="sdl-bil-lead">W poprzedniej części wyjaśniliśmy, czym jest COP i dlaczego katalog to nie to samo co dom. Teraz sprawdzamy to na liczbach: policzyliśmy COP naszej pompy z prawdziwych cykli pracy – bez ciepłomierza – i porównaliśmy z tabelami producenta. Wynik: <b>przy około +6…+9 °C na zewnątrz Heiko już osiąga COP 4 i więcej</b>.</p>
 
   <h3 class="sdl-bil-h">1. Pytanie</h3>
-  <p>Czy nasza pompa w prawdziwej instalacji – z buforem 700 l, wężownicą i ciepłą wodą – osiąga COP 4–5, którym chwalą się producenci? A jeśli nie zawsze, to w jakich warunkach tak, a w jakich nie?</p>
+  <p>Czy nasza pompa w prawdziwej instalacji – z buforem 625 l, wężownicą i ciepłą wodą – osiąga COP 4–5, którym chwalą się producenci? A jeśli nie zawsze, to w jakich warunkach tak, a w jakich nie?</p>
 
   <h3 class="sdl-bil-h">2. Metoda: bufor jako ciepłomierz</h3>
-  <p>Bufor NOEL to ok. 635 litrów wody (netto). Podgrzanie litra wody o 1 °C wymaga 1,163 Wh, więc cały zbiornik magazynuje <b>ok. 0,74 kWh na każdy stopień</b>. Jeśli wiemy, o ile podniosła się temperatura w zbiorniku podczas pracy sprężarki, wiemy, ile ciepła do niego trafiło.</p>
+  <div class="sdl-card" id="pojemnosc-zbiornika" style="border-left:4px solid #3b82f6;padding:12px 16px;margin:12px 0"><p style="margin:0"><b>Ile naprawdę mieści nasz zbiornik?</b> Nazwa zasobnika to NOEL 700, bo tak nazywa się jego typoszereg w katalogu. Rzeczywista pojemność netto, czyli ilość wody, którą da się podgrzać, wynosi u nas <b>625 litrów</b>. Wszystkie obliczenia na tej stronie (bilans ciepła w zbiorniku, COP i SCOP z cykli, przykłady) liczymy z 625 l, czyli 0,73 kWh na każdy stopień. Staramy się liczyć jak najdokładniej, w granicach rozsądku: czujniki mają swoje błędy, a woda w zbiorniku nie ma wszędzie tej samej temperatury, więc wyniki traktujemy jako dobre oszacowania, nie pomiary laboratoryjne.</p></div>
+  <p>Bufor NOEL (typoszereg 700 l) mieści 625 litrów wody netto. Podgrzanie litra wody o 1 °C wymaga 1,163 Wh, więc cały zbiornik magazynuje <b>ok. 0,73 kWh na każdy stopień</b>. Jeśli wiemy, o ile podniosła się temperatura w zbiorniku podczas pracy sprężarki, wiemy, ile ciepła do niego trafiło.</p>
   <ol>
     <li><b>Cykl pracy.</b> Bierzemy każdy pełny cykl sprężarki: od startu do zatrzymania.</li>
-    <li><b>Energia w buforze.</b> Średnia z trzech czujników na zbiorniku (góra, środek, dół) przed cyklem i po nim – różnica razy 0,74 kWh/K.</li>
+    <li><b>Energia w buforze.</b> Średnia z trzech czujników na zbiorniku (góra, środek, dół) przed cyklem i po nim – różnica razy 0,73 kWh/K.</li>
     <li><b>Ciepło zabrane przez maty.</b> W trakcie grzania dom nadal pobiera ciepło. Ile? Mierzymy, jak szybko bufor stygnie tuż przed cyklem i tuż po nim, i przyjmujemy średnie tempo dla czasu cyklu.</li>
     <li><b>Prąd.</b> Przyrost licznika energii pompy w tym samym czasie.</li>
     <li><b>COP cyklu</b> = (przyrost energii w buforze + ciepło oddane na maty) ÷ zużyty prąd.</li>
   </ol>
-  <p class="sdl-bil-calc">Przykład: bufor nagrzał się z 35,0 do 40,3 °C (+5,3 K × 0,74 = 3,9 kWh), maty w tym czasie zabrały ok. 1,3 kWh, a pompa zużyła 1,5 kWh prądu. COP = (3,9 + 1,3) ÷ 1,5 ≈ <b>3,5</b> – przy +6,8 °C na zewnątrz.</p>
+  <p class="sdl-bil-calc">Przykład: bufor nagrzał się z 35,0 do 40,3 °C (+5,3 K × 0,73 = 3,9 kWh), maty w tym czasie zabrały ok. 1,3 kWh, a pompa zużyła 1,5 kWh prądu. COP = (3,9 + 1,3) ÷ 1,5 ≈ <b>3,4</b> – przy +6,8 °C na zewnątrz.</p>
   <p>W wyniku są już straty na odszranianie, praca pompy obiegowej i automatyki – to COP rzeczywisty, a nie laboratoryjny. Dokładność oceniamy na <b>±10–15%</b>: czujniki Zigbee są włożone do tulei w zbiorniku i mierzą wodę, ale tylko w trzech punktach (góra, środek, dół), a ciepło zabrane przez maty szacujemy.</p>
 
   <h3 class="sdl-bil-h">3. Wyniki</h3>
@@ -1953,7 +1972,7 @@ add_shortcode('sdl_plan', function () {
   <p>Wyniki – tabelę z poprawką dla każdego czujnika – opublikujemy tutaj. Od nich zależy też, gdzie dokładnie położyć krzywą grzewczą pompy: musi ona wypadać o kilka stopni powyżej krzywej pogodowej zaworu mieszającego (strata na wężownicy + histereza).</p>
   <ol>
     <li><b>Krzywa grzewcza zamiast stałej temperatury 37 °C i histereza 3 K zamiast 5 K</b> – <i>wdrożone w nocy z 27 na 28.11.2026, obserwujemy</i>. Dotąd zbiornik wahał się między ok. 32 a 42 °C niezależnie od pogody. Teraz temperatura wody zależy od pogody (−20 / −10 / −5 / +5 / +10 °C → 44 / 41 / 39 / 35 / 30 °C), a wahania są węższe. Lekcja z pierwszej godziny: w sterowniku było ustawione przesunięcie krzywej o +3 K („Curve 1 Parallel Move”) – niewidoczne przy stałej temperaturze, ale po włączeniu krzywej pompa zadała 39 °C zamiast ok. 36 °C. Po zmianie przesunięcia na 0 wszystko się zgadza. Uczciwie: przy ok. 0 °C zysk będzie niewielki – już przy 37 °C zawór mieszający przez znaczną część doby nie dobijał do zadanej, więc niżej zejść się nie da. Oszczędność przyjdzie w cieplejsze dni (+3…+10 °C), kiedy woda może być o kilka stopni chłodniejsza.</li>
-    <li id="krok-1b"><b>Krok 1b: histereza asymetryczna i krzywa niżej o 1 K</b> – <i>wdrożone 28.11.2026 ok. 17:53, obserwujemy</i>. Pierwsze godziny kroku 1 pokazały, gdzie ucieka sprawność: pompa startuje, gdy dół zbiornika spadnie 3 K poniżej zadanej, ale staje dopiero 3 K <i>powyżej</i> niej. Przy −4 °C zbiornik wahał się więc między 35 a 41 °C, a pod koniec każdego cyklu woda z pompy miała ok. 45 °C. Maty potrzebowały w tym czasie 31 °C – zawór mieszający domieszywał chłodny powrót i przymykał się do kilku procent otwarcia. Czyli pompa grzała wodę wyżej, niż trzeba, a każdy zbędny stopień kosztuje 2–3 % COP. Zmiana: histereza zatrzymania 3 → 2 K (histereza uruchomienia bez zmian, 3 K) i całą krzywą w dół o 1 K. Przy −4 °C zbiornik ma się wahać między ok. 34 a 39 °C. Cel, który przyjęliśmy: <b>zawór mieszający jak najdłużej otwarty blisko 100 %</b> (w zakresie 80–100 %) – wtedy woda w zbiorniku ma tyle, ile potrzebują maty, i nic nie tracimy na mieszaniu. Sprawdzamy: czas z zaworem powyżej 80 %, minuty z zaworem na 100 % i niedoborem temperatury, temperatury pokoi, starty i COP z cykli. <b>Korekta 29.11.2026:</b> przesunięcie krzywej wróciło na 0 K. Przy wężownicy, która przekazuje do mat tylko 45–65 % różnicy temperatur między zbiornikiem a powrotem, −1 K okazało się za nisko – pod koniec rozładowania zawór mieszający stał na 100 % i nie dociągał. Histerezy 2 K (zatrzymanie) i 3 K (uruchomienie) zostają.</li>
+    <li id="krok-1b"><b>Krok 1b: histereza asymetryczna i krzywa niżej o 1 K</b> – <i>wdrożone 28.11.2026 ok. 17:53, obserwujemy</i>. Pierwsze godziny kroku 1 pokazały, gdzie ucieka sprawność: pompa startuje, gdy dół zbiornika spadnie 3 K poniżej zadanej, ale staje dopiero 3 K <i>powyżej</i> niej. Przy −4 °C zbiornik wahał się więc między 35 a 41 °C, a pod koniec każdego cyklu woda z pompy miała ok. 45 °C. Maty potrzebowały w tym czasie 31 °C – zawór mieszający domieszywał chłodny powrót i przymykał się do kilku procent otwarcia. Czyli pompa grzała wodę wyżej, niż trzeba, a każdy zbędny stopień kosztuje 2–3 % COP. Zmiana: histereza zatrzymania 3 → 2 K (histereza uruchomienia bez zmian, 3 K) i całą krzywą w dół o 1 K. Przy −4 °C zbiornik ma się wahać między ok. 34 a 39 °C. Cel, który przyjęliśmy: <b>zawór mieszający jak najdłużej otwarty blisko 100 %</b> (w zakresie 80–100 %) – wtedy woda w zbiorniku ma tyle, ile potrzebują maty, i nic nie tracimy na mieszaniu. Sprawdzamy: czas z zaworem powyżej 80 %, minuty z zaworem na 100 % i niedoborem temperatury, temperatury pokoi, starty i COP z cykli. <b>Korekta 29.11.2026:</b> przesunięcie krzywej wróciło na 0 K. Przy wężownicy, która przekazuje do mat tylko 45–65 % różnicy temperatur między zbiornikiem a powrotem, −1 K okazało się za nisko – pod koniec rozładowania zawór mieszający stał na 100 % i nie dociągał. Histerezy 2 K (zatrzymanie) i 3 K (uruchomienie) zostały. <b>Aktualizacja 04.12.2026:</b> po teście niższej zadanej obowiązują histerezy 4 K (uruchomienie) i 1 K (zatrzymanie) oraz przesunięcie krzywej +1 K.</li>
     <li><b>Ciepła woda raz dziennie, w najcieplejszych godzinach</b> (ok. 13–16), a w nocy bez grzania CWU. Taryfa jest całodobowa, więc nie chodzi o cenę prądu, tylko o COP: po południu powietrze jest o kilka stopni cieplejsze, a grzanie wody do 48 °C to najcięższa praca pompy.</li>
     <li><b>Temperatura ciepłej wody 48 → 45 °C</b>, jeśli komfort domowników się utrzyma. Dezynfekcja termiczna nie jest potrzebna: zbiornik jest higieniczny – woda użytkowa płynie przez wężownicę i nie stoi w zbiorniku. Kilka procent oszczędności na CWU, praktycznie za darmo.</li>
   </ol>
@@ -2036,7 +2055,7 @@ function sdl_bufor_svg() {
 
 /* Aktualna krzywa grzewcza pompy (nastawy z hydroboksa) – punkty [temp. zewn., temp. wody], przesunięcie i histerezy */
 function sdl_heiko_krzywa() {
-    return ['pts' => [[-20, 44], [-10, 41], [-5, 39], [5, 35], [10, 30]], 'shift' => 0, 'start' => 3, 'stop' => 2, 'since' => '29.11.2026'];
+    return ['pts' => [[-20, 44], [-10, 41], [-5, 39], [5, 35], [10, 30]], 'shift' => 1, 'start' => 4, 'stop' => 1, 'since' => '04.12.2026'];
 }
 
 /* [sdl_prowadzenie] – rozdział „Prowadzenie pompy i dobór mocy” (osobny od laboratorium) */
@@ -2067,10 +2086,11 @@ add_shortcode('sdl_prowadzenie', function () {
     <li><b>10 K:</b> szczyt tylko 55 Hz, potem 52 → 49 → 48 Hz; COP ok. 2,25.</li>
   </ul>
   <p>Sprężarka zmienia obroty stałymi progami, a nastawa decyduje, z którego progu startuje. Pasuje do tego wyjaśnienie, że sterownik zaczyna zwalniać, gdy temperatura w zbiorniku zbliży się do punktu zatrzymania na mniej niż ustawioną liczbę kelwinów – przy 10 K jest „blisko” już od startu. <b>Na rachunek nastawa prawie nie wpływa:</b> średnie obroty w cyklu wyszły podobne (ok. 52–53 Hz), a COP mieści się w granicach dokładności pomiaru. Zmienia się kształt cyklu – przy 10 K pompa pracuje równiej, bez szczytów mocy – więc tak zostawiamy. Spodziewamy się, że w mrozy dzięki temu cykle będą wyraźnie dłuższe. Dla porównania ładowanie ciepłej wody idzie zawsze pełną mocą (76 Hz, ok. 3,8 kW), niezależnie od tej nastawy – i ma COP ok. 2,0.</p>
+  <p id="test-04-12"><b>Test 04.12.2026: co daje niższa zadana?</b> Żeby oszacować zysk z wymiennika płytowego, obniżyliśmy zadaną temperaturę zbiornika o 5 K i sprawdziliśmy, co zrobi pompa. Sprężarka nie zeszła z obrotów: nadal pracowała na ok. 52–55 Hz. Pobór mocy spadł o 8–9 % (ok. 35 W na każdy kelwin). Energia na jeden cykl nie zmalała (ok. 1,2 kWh), więc oszczędności z samego testu nie umiemy potwierdzić. Histerezy zmieniliśmy z 3 + 2 K na 4 + 1 K (suma nadal 5 K, więc pasmo pracy bez zmian). Bez ciepłomierza nie zmierzymy też COP w tych warunkach, więc traktujemy wynik jako wskazówkę, a nie dowód. Wniosek: niższa temperatura w zbiorniku obniża moc, ale pompa dalej pracuje cyklami – zysk trzeba będzie policzyć po montażu wymiennika.</p>
   <h4 class="sdl-bil-h" id="krzywa-grzewcza">Krzywa grzewcza pompy – teraz</h4>
-  <p>Krzywa mówi pompie, do jakiej temperatury ma grzać zbiornik przy danej pogodzie. Pompa rusza, gdy czujnik na dole zbiornika spadnie o 3 K poniżej krzywej, i staje 2 K powyżej niej – stąd pasmo wokół linii. Kropki to temperatura zadana przez sterownik w ostatnich 48 godzinach: nie leżą idealnie na linii, bo sterownik liczy krzywą z uśrednionej temperatury zewnętrznej, a nie z bieżącego odczytu.</p>
+  <p>Krzywa mówi pompie, do jakiej temperatury ma grzać zbiornik przy danej pogodzie. Pompa rusza, gdy czujnik na dole zbiornika spadnie o 4 K poniżej krzywej, i staje 1 K powyżej niej – stąd pasmo wokół linii (od testu 04.12.2026; wcześniej było to 3 K i 2 K, suma pasma nie zmieniła się). Kropki to temperatura zadana przez sterownik w ostatnich 48 godzinach: nie leżą idealnie na linii, bo sterownik liczy krzywą z uśrednionej temperatury zewnętrznej, a nie z bieżącego odczytu.</p>
   <div class="sdl-card sdl-prow"><div class="sdl-canvas sdl-chart-tall"><canvas data-prow="curve" role="img" aria-label="Wykres krzywej grzewczej pompy: temperatura wody zadana w zależności od temperatury zewnętrznej, z pasmem włączenia i wyłączenia oraz punktami z ostatnich 48 godzin"></canvas></div>
-  <p class="sdl-note">Punkty krzywej (hydroboks, od <?php echo esc_html(sdl_heiko_krzywa()['since']); ?>): −20 / −10 / −5 / +5 / +10 °C → 44 / 41 / 39 / 35 / 30 °C, przesunięcie 0 K. Odczyty co 5 minut; chwile grzania ciepłej wody (zadana ok. 48 °C) pominięte.</p></div>
+  <p class="sdl-note">Punkty krzywej (hydroboks, od <?php echo esc_html(sdl_heiko_krzywa()['since']); ?>): −20 / −10 / −5 / +5 / +10 °C → 44 / 41 / 39 / 35 / 30 °C, przesunięcie +1 K. Odczyty co 5 minut; chwile grzania ciepłej wody (zadana ok. 48 °C) pominięte.</p></div>
   <p><b>Lekcja z tej samej nocy:</b> po zmianie przesunięcia krzywej w aplikacji w chmurze sterownik po cichu wyłączył krzywą grzewczą. Przez 8 godzin pompa grzała ze stałą temperaturą 37 °C, a dom przy −5 °C nie dogrzewał się w pełni. Od tej pory po każdej zmianie w chmurze sprawdzamy pierwszy ekran ustawień ogrzewania w hydroboksie.</p>
   <p><b>Dlaczego nie zwężamy histerezy, żeby woda w zbiorniku była chłodniejsza?</b> Obniżenie temperatury zatrzymania o 1 K poprawiłoby COP tylko o ok. 1–1,5 %, a zbiornik mieściłby o ok. 20 % mniej ciepła na cykl – czyli o ok. 25 % więcej startów, a każdy start to znowu rozpędzanie sprężarki. Ciekawe, że według tabeli producenta (niżej) w mrozie COP prawie nie zależy od obrotów: przy −7 °C i wodzie 35 °C to ok. 3,0 przy 36 Hz i 3,4 przy 76 Hz. Najwięcej daje niższa temperatura wody – dlatego następne kroki dotyczą zbiornika i wężownicy, a nie samych obrotów.</p>
   <h3 class="sdl-bil-h" id="punkt-biwalentny">Punkt biwalentny – kiedy sama pompa przestaje wystarczać</h3>
@@ -2130,7 +2150,7 @@ add_shortcode('sdl_prowadzenie', function () {
     <tr><td>−17 °C</td><td>ok. 3,6 kW</td><td>ok. 3,6–3,8 kW – granica</td><td>za mało</td></tr>
   </tbody></table>
   <p class="sdl-note">* moc nominalna przy +7 °C i wodzie 35 °C; wartości w mrozie to typowe spadki wydajności – dla konkretnego modelu trzeba sprawdzić tabele producenta.</p>
-  <p>Pompa 5 kW dałaby więc radę bez grzałek mniej więcej do −15…−17 °C, a 4 kW do ok. −10…−12 °C. Zapas zjadają jeszcze ciepła woda (ok. godziny dziennie, gdy pompa nie grzeje domu) i odszranianie (w wilgotny mróz 5–10 % czasu). Najzimniejsze godziny przetrzymuje zbiornik 700 l (ok. 0,7 kWh na każdy stopień jego temperatury) i dobra izolacja domu. Same maty w suficie mają małą bezwładność – kapilary pod cienką warstwą tynku reagują w kilkanaście minut, a nie godzinami jak podłogówka w wylewce – więc zapasu ciepła trzeba szukać w zbiorniku, nie w suficie.</p>
+  <p>Pompa 5 kW dałaby więc radę bez grzałek mniej więcej do −15…−17 °C, a 4 kW do ok. −10…−12 °C. Zapas zjadają jeszcze ciepła woda (ok. godziny dziennie, gdy pompa nie grzeje domu) i odszranianie (w wilgotny mróz 5–10 % czasu). Najzimniejsze godziny przetrzymuje zbiornik 625 l (ok. 0,73 kWh na każdy stopień jego temperatury) i dobra izolacja domu. Same maty w suficie mają małą bezwładność – kapilary pod cienką warstwą tynku reagują w kilkanaście minut, a nie godzinami jak podłogówka w wylewce – więc zapasu ciepła trzeba szukać w zbiorniku, nie w suficie.</p>
   <p>Skąd więc 15 kW? Z planu: do domu dojdzie garaż z kolejnych czterech kontenerów. Zapotrzebowanie mniej więcej się podwoi (przy −17 °C ok. 7 kW, mniej, jeśli garaż będzie chłodniejszy), a wtedy pompa trafi w swój zakres – w mróz będzie pracować długo na średnich obrotach. Razem z osobnym zbiornikiem do ogrzewania z planu rozwojowego zniknie też strata na wężownicy.</p>
 </div>
 <?php
@@ -2322,7 +2342,7 @@ add_action('init', function () {
         . "## Strony\n\n"
         . "- [Projekt domu](" . $u('/projekt/') . "): układ (prostokąt ok. 10 × 12 m, podział na strefę dzienną i odpoczynku), ocieplenie pianą PUR, instalacje.\n"
         . "- [Dom na żywo](" . $u('/live/') . "): zużycie energii całego domu i urządzeń, temperatury, wentylacja – dane co 5 minut.\n"
-        . "- [Pompa ciepła Heiko Thermal 15 kW](" . $u('/heiko/') . "): moc, zużycie dobowe i miesięczne z podziałem CO/CWU, bufor NOEL 700 l, odszranianie, czuwanie.\n"
+        . "- [Pompa ciepła Heiko Thermal 15 kW](" . $u('/heiko/') . "): moc, zużycie dobowe i miesięczne z podziałem CO/CWU, bufor NOEL 625 l, odszranianie, czuwanie.\n"
         . "- [Rekuperator reQnet reQ V 400 ERV](" . $u('/reqnet/') . "): wentylacja z odzyskiem ciepła i wilgoci – sprawność odzysku, ciepło odzyskane i do dogrzania, koszt wentylacji, test wydajności 110/160/207 m³/h.\n"
         . "- [Maty kapilarne – grzejemy światłem podczerwonym](" . $u('/maty-kapilarne/') . "): ogrzewanie sufitowe (i podłogowe w łazienkach) matami kapilarnymi – dane na żywo z zaworu mieszającego, moc sufitu 25–32 °C z prawa Stefana–Boltzmanna, temperatura odczuwalna, zdjęcia termowizyjne.\n"
         . "- [Zastosowany sprzęt](" . $u('/sprzet/') . "): urządzenia pracujące w domu.\n"
