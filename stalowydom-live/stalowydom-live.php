@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.65.3
+Version: 1.65.4
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.65.3');
+define('SDL_VER', '1.65.4');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1007,7 +1007,7 @@ add_shortcode('sdl_bilans', function () {
     <div class="sdl-kpi"><div class="sdl-kpi-label">Ciepło na ogrzewanie w roku</div><div class="sdl-kpi-val"><?php echo number_format($o['heat_kwh'], 0, ',', ' '); ?> <small>kWh</small></div><div class="sdl-kpi-sub"><?php echo (int) $o['heat_kwhm2']; ?> kWh na m² (sezon standardowy)</div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Zainstalowana pompa ciepła</div><div class="sdl-kpi-val"><?php echo (int) $o['pump_kw']; ?> <small>kW</small></div><div class="sdl-kpi-sub">ok. 4 × więcej niż strata ciepła</div></div>
   </div>
-  <p>Dlaczego aż tyle? Pompa trafiła do nas „rzutem na taśmę”: ostatnia sztuka z wyprzedaży, w cenie tak niskiej, że zbrodnią byłoby nie skorzystać (<a href="https://youtu.be/XT13_MKPdKc" target="_blank" rel="noopener">zobacz film „Pompa ciepła za 2999 zł??”</a>). Do tego w drugim etapie dojdzie garaż z kolejnych czterech kontenerów (według obliczeń kolejne <?php echo sdl_num($o['garage_kw']); ?> kW). Duża pompa w małym domu zwykle włącza się i wyłącza co chwilę – u nas tak się nie dzieje, bo pracuje na bufor 700 l i startuje średnio kilka razy na dobę. <a href="/heiko/">Zobacz, jak pracuje na żywo →</a></p>
+  <p>Dlaczego aż tyle? Pompa trafiła do nas „rzutem na taśmę”: ostatnia sztuka z wyprzedaży, w cenie tak niskiej, że zbrodnią byłoby nie skorzystać (<a href="https://youtu.be/XT13_MKPdKc" target="_blank" rel="noopener">zobacz film „Pompa ciepła za 2999 zł??”</a>). Do tego w drugim etapie dojdzie garaż z kolejnych czterech kontenerów (według obliczeń kolejne <?php echo sdl_num($o['garage_kw']); ?> kW). Duża pompa w małym domu zwykle włącza się i wyłącza co chwilę – u nas tak się nie dzieje, bo pracuje na bufor 625 l i startuje średnio kilka razy na dobę. <a href="/heiko/">Zobacz, jak pracuje na żywo →</a></p>
 
   <h3 class="sdl-bil-h">Czy 3,6 kW przy −18 °C to w ogóle możliwe?</h3>
   <?php $R = sdl_reality_check(); ?>
@@ -2133,7 +2133,7 @@ add_shortcode('sdl_prowadzenie', function () {
   <div class="sdl-table-wrap"><table class="sdl-table sdl-table-text sdl-table-lastnum">
     <thead><tr><th scope="col">Co by się zmieniło z pompą ok. 4–5 kW</th><th scope="col">Wpływ na COP</th></tr></thead>
     <tbody>
-      <tr><td><b>Bez wahań temperatury w zbiorniku.</b> Dziś pompa ładuje zbiornik w oknie ok. 6 K (start przy zadanej −3 K, stop ok. +3 K). Mała pompa pracowałaby bez przerwy i trzymała zbiornik blisko potrzebnej temperatury – średnio o 2–3 K niżej.</td><td>+5…8%</td></tr>
+      <tr><td><b>Bez wahań temperatury w zbiorniku.</b> Dziś pompa ładuje zbiornik w oknie ok. 5 K (histereza uruchomienia 4 K, zatrzymania 1 K). Mała pompa pracowałaby bez przerwy i trzymała zbiornik blisko potrzebnej temperatury – średnio o 2–3 K niżej.</td><td>+5…8%</td></tr>
       <tr><td><b>Mniejsza różnica temperatur na skraplaczu.</b> Nasza pompa oddaje ok. 6 kW przy przepływie ok. 0,9 m³/h, więc woda w skraplaczu grzeje się o ok. 6 K. Pompa oddająca 2,5 kW przy tym samym przepływie podgrzewałaby ją o ok. 2,5 K – skraplacz pracowałby ok. 2 K chłodniej.</td><td>+3…5%</td></tr>
       <tr><td><b>Mniej rozruchów.</b> Dziś ok. 0,6 startu na godzinę; każdy rozruch to kilka minut pracy poniżej pełnej sprawności.</td><td>+2…4%</td></tr>
       <tr><td><b>Gorsze odszranianie.</b> Mała pompa na wysokich obrotach ma zimniejszy parownik niż nasza duża na częściowym obciążeniu – szronieje szybciej.</td><td>−3…5%</td></tr>
