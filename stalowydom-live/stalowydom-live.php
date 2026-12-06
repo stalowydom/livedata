@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.65.3
+Version: 1.66.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.65.3');
+define('SDL_VER', '1.66.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1179,6 +1179,101 @@ add_shortcode('sdl_grzalki', function () {
   <h3 class="sdl-bil-h">Prognoza do sprawdzenia: styczeń 2027</h3>
   <p>W styczniu 2026 część ciepła uciekała przez podłogę – ziemia pod kontenerami siadła i pod domem hulał mróz. Szacowałem, że to 25–30% zużycia i że po naprawie styczeń powinien zamknąć się w <b>ok. 700 kWh zamiast 1 059</b>. <?php echo sdl_yt($B, 872, 'prognoza w filmie'); ?> Murek jest już zrobiony – w styczniu 2027 sprawdzimy to tutaj na żywo. Pierwszy sygnał już jest: na wykresie „zużycie na każdy stopień” wyżej ta jesień wychodzi wyraźnie poniżej średniej z zeszłej zimy.</p>
   <p class="sdl-note">Filmy: „Pompa ciepła zimą – czy działa i ile bierze prądu?” oraz „I mnie dopadło… Pompa ciepła stanęła przy mrozach”. Szczegółowe dane dobowe z grzałek (ze sterownika bufora) dołączymy do wykresów, gdy tylko go podłączymy – wtedy porównamy grzałki i pompę dzień po dniu przy tych samych temperaturach.</p>
+</div>
+<?php
+    return ob_get_clean();
+});
+
+/* ---------- [sdl_miesiace] – zużycie energii przez pompę miesiąc po miesiącu od 1.01.2026 ----------
+   Dane: sdl_heiko_days() (doby z bazy: kwh_day z importu z HA + bieżące odczyty). Wszystko liczone po stronie serwera, bez JS.
+   Miejsce na etap 2: dane z automatyki zbiornika NOEL (dołożyć kolumnę/wiersz, gdy dane będą). */
+function sdl_miesiace_data() {
+    $tz = sdl_tz(); $now = new DateTime('now', $tz);
+    $today = $now->format('Y-m-d');
+    $days = sdl_heiko_days('2026-01-01');
+    $M = [];
+    foreach ($days as $d => $v) {
+        if ($d < '2026-01-01' || $d >= $today || !isset($v['kwh'])) continue;   /* bieżącej doby nie liczymy – niepełna */
+        $m = substr($d, 0, 7);
+        if (!isset($M[$m])) $M[$m] = ['kwh' => 0, 'n' => 0, 'tn' => 0, 'ts' => 0, 'ck' => 0, 'cd' => 0, 'cn' => 0];
+        $M[$m]['kwh'] += $v['kwh']; $M[$m]['n']++;
+        if (isset($v['tout'])) {
+            $M[$m]['tn']++; $M[$m]['ts'] += $v['tout'];
+            if ($v['tout'] <= 12) { $M[$m]['ck'] += $v['kwh']; $M[$m]['cd'] += 20 - $v['tout']; $M[$m]['cn']++; }
+        }
+    }
+    ksort($M);
+    $out = [];
+    foreach ($M as $m => $x) {
+        $dim = (int) (new DateTime($m . '-01', $tz))->format('t');
+        $out[] = [
+            'm' => $m, 'kwh' => $x['kwh'], 'n' => $x['n'], 'dim' => $dim, 'full' => $x['n'] >= $dim,
+            'perday' => $x['n'] ? $x['kwh'] / $x['n'] : null,
+            'tavg' => $x['tn'] ? $x['ts'] / $x['tn'] : null, 'tn' => $x['tn'],
+            'kpd' => $x['cn'] >= 5 && $x['cd'] > 0 ? $x['ck'] / $x['cd'] : null,
+        ];
+    }
+    return $out;
+}
+add_shortcode('sdl_miesiace', function () {
+    wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
+    $rows = sdl_miesiace_data();
+    if (!$rows) return '<div class="sdl-wrap sdl-bilans sdl-mies"><p>Brak danych.</p></div>';
+    $mn = ['01' => 'styczeń', '02' => 'luty', '03' => 'marzec', '04' => 'kwiecień', '05' => 'maj', '06' => 'czerwiec', '07' => 'lipiec', '08' => 'sierpień', '09' => 'wrzesień', '10' => 'październik', '11' => 'listopad', '12' => 'grudzień'];
+    $rom = ['01' => 'I', '02' => 'II', '03' => 'III', '04' => 'IV', '05' => 'V', '06' => 'VI', '07' => 'VII', '08' => 'VIII', '09' => 'IX', '10' => 'X', '11' => 'XI', '12' => 'XII'];
+    $f = function ($x, $d = 0) { return number_format((float) $x, $d, ',', "\u{00A0}"); };
+    $tot = 0; $max = 0; $maxm = null; $minm = null; $min = null;
+    foreach ($rows as $r) {
+        $tot += $r['kwh'];
+        if ($r['full']) {
+            if ($r['kwh'] > $max) { $max = $r['kwh']; $maxm = $r; }
+            if ($min === null || $r['kwh'] < $min) { $min = $r['kwh']; $minm = $r; }
+        }
+    }
+    $top = max(array_column($rows, 'kwh'));
+    $first = $rows[0]['m'];
+    $last = end($rows);
+    ob_start(); ?>
+<div class="sdl-wrap sdl-bilans sdl-mies" id="zuzycie-miesiace">
+  <p class="sdl-bil-lead">Ile prądu pobrała pompa ciepła w kolejnych miesiącach – od pierwszego pełnego miesiąca na pompie, czyli od stycznia 2026. To licznik całej pompy: sprężarka, wentylator, sterowanie i czuwanie. Ciepłą wodę i ogrzewanie liczymy razem; podział na CO i CWU mamy dopiero od 22 listopada.</p>
+  <div class="sdl-kpis">
+    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Od 1 stycznia</div><div class="sdl-kpi-val"><?php echo $f($tot); ?> <small>kWh</small></div><div class="sdl-kpi-sub">do wczoraj, <?php echo count($rows); ?> kolejnych miesięcy</div></div>
+    <?php if ($maxm) : ?><div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Najwięcej</div><div class="sdl-kpi-val"><?php echo $f($maxm['kwh']); ?> <small>kWh</small></div><div class="sdl-kpi-sub"><?php echo esc_html($mn[substr($maxm['m'], 5)]); ?> – średnio <?php echo $f($maxm['perday'], 1); ?> kWh na dobę</div></div><?php endif; ?>
+    <?php if ($minm) : ?><div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Najmniej</div><div class="sdl-kpi-val"><?php echo $f($minm['kwh']); ?> <small>kWh</small></div><div class="sdl-kpi-sub"><?php echo esc_html($mn[substr($minm['m'], 5)]); ?> – średnio <?php echo $f($minm['perday'], 1); ?> kWh na dobę</div></div><?php endif; ?>
+  </div>
+  <h3 class="sdl-bil-h" id="zuzycie-wykres">Zużycie w miesiącach</h3>
+  <div class="sdl-mies-chart" role="img" aria-label="Wykres słupkowy zużycia energii przez pompę w kolejnych miesiącach 2026, dane w tabeli poniżej">
+    <?php foreach ($rows as $r) :
+        $h = $top > 0 ? max(2, round(100 * $r['kwh'] / $top)) : 2; ?>
+      <div class="sdl-mies-col<?php echo $r['full'] ? '' : ' is-part'; ?>">
+        <div class="sdl-mies-val"><?php echo $f($r['kwh']); ?></div>
+        <div class="sdl-mies-bar" style="height:<?php echo (int) $h; ?>%"></div>
+        <div class="sdl-mies-lab"><?php echo esc_html($rom[substr($r['m'], 5)]); ?></div>
+      </div>
+    <?php endforeach; ?>
+  </div>
+  <?php if (!$last['full']) : ?><p class="sdl-note">Ostatni słupek (<?php echo esc_html($mn[substr($last['m'], 5)]); ?>) jest niepełny: <?php echo (int) $last['n']; ?> z <?php echo (int) $last['dim']; ?> dób, bez dzisiejszej.</p><?php endif; ?>
+  <h3 class="sdl-bil-h" id="zuzycie-tabela">Tabela</h3>
+  <div class="sdl-table-wrap"><table class="sdl-table sdl-mies-table">
+    <thead><tr><th>Miesiąc</th><th>kWh</th><th>Doby</th><th>kWh na dobę</th><th>Śr. temp. zewn.</th><th>kWh na stopień</th></tr></thead>
+    <tbody>
+    <?php foreach ($rows as $r) : ?>
+      <tr>
+        <td><?php echo esc_html($mn[substr($r['m'], 5)]); echo $r['full'] ? '' : ' <small>(niepełny)</small>'; ?></td>
+        <td><b><?php echo $f($r['kwh'], 1); ?></b></td>
+        <td><?php echo (int) $r['n']; ?>/<?php echo (int) $r['dim']; ?></td>
+        <td><?php echo $r['perday'] !== null ? $f($r['perday'], 1) : '–'; ?></td>
+        <td><?php echo $r['tavg'] !== null ? $f($r['tavg'], 1) . ' °C' : '–'; echo ($r['tavg'] !== null && $r['tn'] < $r['n']) ? ' <small>z ' . (int) $r['tn'] . ' dób</small>' : ''; ?></td>
+        <td><?php echo $r['kpd'] !== null ? $f($r['kpd'], 2) : '–'; ?></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table></div>
+  <p class="sdl-note">„kWh na stopień” = zużycie ÷ (20 °C − średnia temperatura zewnętrzna doby), liczone tylko z dób o średniej do 12 °C, gdy jest ich co najmniej 5; w cieplejszych miesiącach pompa grzeje głównie wodę, więc ten wskaźnik nic nie mówi. Temperaturę zewnętrzną mamy od 20 stycznia 2026, więc styczeń jest policzony tylko z części dób. Czerwiec wyszedł wyżej niż maj i lipiec, choć był ciepły – na razie nie umiemy tego wyjaśnić z danych.</p>
+  <div class="sdl-mies-next">
+    <div class="sdl-mies-next-t">Zbiornik NOEL – dane z automatyki</div>
+    <p>Tu dołożymy dane z automatyki zbiornika NOEL, obok zużycia pompy, miesiąc po miesiącu: ile ciepła faktycznie poszło do domu i do ciepłej wody, a ile prądu na to zużyła pompa. Na razie miejsce czeka na dane.</p>
+  </div>
 </div>
 <?php
     return ob_get_clean();

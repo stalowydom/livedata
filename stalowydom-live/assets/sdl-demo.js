@@ -1,6 +1,7 @@
 /* [sdl_heiko_demo] – wersja demonstracyjna układu strony Heiko: rozdziały zwijane, przyklejony spis, oś kroków laboratorium */
 (function () {
   var CH = [
+    { sel: '.sdl-mies', id: 'r-miesiace', name: 'Zużycie miesiąc po miesiącu', sub: 'Ile prądu pobrała pompa w każdym miesiącu od 1 stycznia 2026', key: 'od 1 stycznia' },
     { sel: '.sdl-defrost', id: 'r-odszranianie', name: 'Odszranianie i warunki szronienia', sub: 'Kiedy pompa się szroni, ile to trwa i ile kosztuje', key: 'na żywo' },
     { sel: '.sdl-grzalki', id: 'r-grzalki', name: 'Grzałki kontra pompa ciepła', sub: 'Rok 2025 na grzałkach – i co zmieniła pompa', key: 'rok 2025' },
     { sel: '.sdl-cop:not(.sdl-cop-m)', id: 'r-cop', name: 'COP: laboratorium kontra prawdziwa instalacja', sub: 'Skąd katalogowe 4,5 i dlaczego w domu wychodzi mniej', key: 'katalog' },
