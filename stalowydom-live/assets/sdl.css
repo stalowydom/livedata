@@ -257,3 +257,16 @@ h4.sdl-bil-h{font-size:17px;color:#e5ded8;padding:14px 0 6px}
 .sdl-table.sdl-table-text td{white-space:normal;vertical-align:top;line-height:1.5}.sdl-table.sdl-table-lastnum td:last-child{white-space:nowrap;text-align:right}.sdl-table.sdl-table-text td:first-child{min-width:110px}
 a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow .15s}a.sdl-kpi-link:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(250,204,21,.18)}
 @media (max-width:600px){.sdl-table.sdl-table-text,.sdl-table.sdl-table-text tbody,.sdl-table.sdl-table-text tr,.sdl-table.sdl-table-text td{display:block;width:auto}.sdl-table.sdl-table-text thead{display:none}.sdl-table.sdl-table-text tr{border-bottom:1px solid #2c3845;padding:8px 0}.sdl-table.sdl-table-text td{border:0;padding:3px 10px;min-width:0}.sdl-table.sdl-table-lastnum td:last-child{text-align:left;color:#f97316}}
+
+.sdl-mies-chart{display:flex;align-items:stretch;gap:6px;height:260px;margin:6px 0 4px;padding:0 2px}
+.sdl-mies-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.sdl-mies-val{font-size:12px;color:#c9d3dd;font-variant-numeric:tabular-nums;padding-bottom:3px;white-space:nowrap}
+.sdl-mies-bar{width:100%;background:#3b82f6;border-radius:4px 4px 0 0;min-height:2px}
+.sdl-mies-col.is-part .sdl-mies-bar{background:repeating-linear-gradient(45deg,#3b82f6 0 6px,#2a5db0 6px 12px);opacity:.85}
+.sdl-mies-lab{font-size:12px;color:var(--sdl-muted);padding-top:5px;border-top:1px solid #334150;width:100%;text-align:center}
+.sdl-mies-table td:not(:first-child),.sdl-mies-table th:not(:first-child){text-align:right}
+.sdl-mies-table small{color:var(--sdl-muted);font-size:11px}
+.sdl-mies-next{margin-top:16px;border:1px dashed #475569;border-radius:10px;padding:14px 18px;background:#1f2933}
+.sdl-mies-next-t{color:#fff;font-weight:700;margin-bottom:4px}
+.sdl-mies-next p{margin:0;color:var(--sdl-muted)}
+@media (max-width:760px){.sdl-mies-chart{gap:3px;height:220px}.sdl-mies-val{font-size:9px;writing-mode:vertical-rl;transform:rotate(180deg);padding-bottom:4px}}
