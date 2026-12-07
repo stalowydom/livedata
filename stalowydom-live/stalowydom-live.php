@@ -1096,11 +1096,11 @@ function sdl_kwh_price() { $p = (float) get_option('sdl_kwh_price', 1.10); retur
    outages, outage_s – liczniki przerw z automatyzacji HA (przerwa = utrata pakietów ≥ 50 % lub brak odczytu, rozdzielczość 5 s);
    online/obstructed/heating 0/1; dish: 1 = Mini, 2 = Standard (z wersji sprzętu anteny). */
 function sdl_starlink_samples() {
-    return sdl_cached('sl_samples1', function () {
+    return sdl_cached('sl_samples2', function () {
         global $wpdb; $t = sdl_table();
-        $rows = $wpdb->get_results("SELECT UNIX_TIMESTAMP(ts) AS t, metric, value FROM $t WHERE device='starlink' AND ts >= UTC_TIMESTAMP() - INTERVAL 400 DAY ORDER BY ts");
-        $by = [];
-        foreach ($rows as $r) $by[(int) $r->t][$r->metric] = (float) $r->value;
+        $rows = $wpdb->get_results("SELECT ts, metric, value FROM $t WHERE device='starlink' AND ts >= UTC_TIMESTAMP() - INTERVAL 400 DAY ORDER BY ts");
+        $by = [];   /* ts w bazie to UTC – czas liczymy w PHP (UNIX_TIMESTAMP zależy od strefy sesji MySQL) */
+        foreach ($rows as $r) $by[strtotime($r->ts . ' UTC')][$r->metric] = (float) $r->value;
         $out = []; $prev = null; $dish = 1;
         foreach ($by as $t => $v) {
             if (isset($v['dish'])) $dish = (int) $v['dish'];
@@ -1153,7 +1153,7 @@ function sdl_starlink_agg($S) {
 }
 
 function sdl_starlink_data() {
-    return sdl_cached('sl_data1', function () {
+    return sdl_cached('sl_data2', function () {
         $S = sdl_starlink_samples();
         $now = time();
         $win = function ($days) use ($S, $now) { return array_values(array_filter($S, function ($s) use ($days, $now) { return $s['t'] >= $now - $days * 86400; })); };
@@ -1163,7 +1163,7 @@ function sdl_starlink_data() {
         $share = null;
         if ($a7['from'] && $a7['hours'] >= 1) {
             global $wpdb; $t = sdl_table();
-            $dom = $wpdb->get_row($wpdb->prepare("SELECT MAX(value) - MIN(value) AS kwh FROM $t WHERE device='dom' AND metric='energy_total' AND ts BETWEEN FROM_UNIXTIME(%d) AND FROM_UNIXTIME(%d)", $a7['from'], $a7['to']));
+            $dom = $wpdb->get_row($wpdb->prepare("SELECT MAX(value) - MIN(value) AS kwh FROM $t WHERE device='dom' AND metric='energy_total' AND ts BETWEEN %s AND %s", gmdate('Y-m-d H:i:s', $a7['from']), gmdate('Y-m-d H:i:s', $a7['to'])));
             $dom_kwh = $dom && $dom->kwh > 0 ? (float) $dom->kwh : null;
             $sl_kwh = array_sum(array_column($w7, 'e'));
             if ($dom_kwh && $sl_kwh > 0) $share = $sl_kwh / $dom_kwh * 100;
