@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.66.0
+Version: 1.66.2
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.66.0');
+define('SDL_VER', '1.66.2');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2633,6 +2633,50 @@ add_filter('plugins_api', function ($res, $action, $args) {
 
 /* "Sprawdź aktualizacje" w WP od razu pyta GitHuba */
 add_action('load-update-core.php', function () { if (!empty($_GET['force-check'])) sdl_remote_release(true); });
+
+/* Zaktualizuj teraz: POST /sdl/v1/self-update (administrator z uprawnieniem update_plugins, np. hasło aplikacji).
+   Aktualizuje wyłącznie tę wtyczkę, wyłącznie do wydania z naszego repozytorium (SDL_REPO), nigdy z adresu podanego w żądaniu.
+   Po aktualizacji ponownie włącza wtyczkę przez opcję active_plugins (bez ładowania nowego pliku w tym samym żądaniu –
+   ładowanie dałoby błąd redeklaracji funkcji), bo WordPress wyłącza ją na czas aktualizacji. */
+add_action('rest_api_init', function () {
+    register_rest_route('sdl/v1', '/self-update', [
+        'methods'             => 'POST',
+        'permission_callback' => function () { return current_user_can('update_plugins'); },
+        'callback'            => function () {
+            $file = plugin_basename(__FILE__);
+            $rel  = sdl_remote_release(true);
+            if (empty($rel['version']) || !preg_match('/^[0-9]+(\.[0-9]+)*$/', $rel['version'])) {
+                return new WP_Error('sdl_no_release', 'Nie udało się ustalić najnowszej wersji: ' . ($rel['error'] ?? 'brak danych'), ['status' => 502]);
+            }
+            if (!version_compare($rel['version'], SDL_VER, '>')) {
+                return ['updated' => false, 'version' => SDL_VER, 'latest' => $rel['version'], 'active' => is_plugin_active($file)];
+            }
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+            require_once ABSPATH . 'wp-admin/includes/misc.php';
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+            require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+            $was_active = is_plugin_active($file);
+            $from = SDL_VER;
+            delete_site_transient('update_plugins');
+            wp_update_plugins();   /* przez nasz filtr wpisuje paczkę z wydania SDL_REPO */
+            $upd = get_site_transient('update_plugins');
+            $want = 'https://github.com/' . SDL_REPO . '/releases/download/v' . $rel['version'] . '/stalowydom-live.zip';
+            if (empty($upd->response[$file]->package) || $upd->response[$file]->package !== $want) {
+                return new WP_Error('sdl_no_package', 'WordPress nie widzi paczki aktualizacji.', ['status' => 502]);
+            }
+            $upgrader = new Plugin_Upgrader(new Automatic_Upgrader_Skin());
+            $res = $upgrader->upgrade($file);
+            if (is_wp_error($res)) return new WP_Error('sdl_upgrade', $res->get_error_message(), ['status' => 500]);
+            if ($res !== true) return new WP_Error('sdl_upgrade', 'Aktualizacja nie powiodła się: ' . wp_json_encode($upgrader->skin->get_upgrade_messages()), ['status' => 500]);
+            if ($was_active) {
+                $act = (array) get_option('active_plugins', []);
+                if (!in_array($file, $act, true)) { $act[] = $file; sort($act); update_option('active_plugins', $act); }
+            }
+            wp_clean_plugins_cache(true);
+            return ['updated' => true, 'from' => $from, 'to' => $rel['version'], 'active' => in_array($file, (array) get_option('active_plugins', []), true)];
+        },
+    ]);
+});
 
 /* ---------- ustawienia ---------- */
 
