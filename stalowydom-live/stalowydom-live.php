@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.66.2
+Version: 1.67.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.66.2');
+define('SDL_VER', '1.67.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1087,10 +1087,109 @@ function sdl_stream_stats() {
     }, 600);
 }
 
+/* cena prądu do przeliczeń kosztów (zł/kWh brutto) – zmienna w Ustawienia → StalowyDOM Live */
+function sdl_kwh_price() { $p = (float) get_option('sdl_kwh_price', 1.10); return $p > 0 ? $p : 1.10; }
+
+/* ---------- Starlink: odczyty z HA co 5 min (urządzenie `starlink`) ----------
+   ping [ms] i drop [%] – chwilowe odczyty z anteny (HA odpytuje ją co 5 s, wysyła stan z chwili wysyłki);
+   energy_total [kWh], dl_gb, ul_gb – liczniki integracji (zerują się przy restarcie HA / zmianie anteny);
+   outages, outage_s – liczniki przerw z automatyzacji HA (przerwa = utrata pakietów ≥ 50 % lub brak odczytu, rozdzielczość 5 s);
+   online/obstructed/heating 0/1; dish: 1 = Mini, 2 = Standard (z wersji sprzętu anteny). */
+function sdl_starlink_samples() {
+    return sdl_cached('sl_samples1', function () {
+        global $wpdb; $t = sdl_table();
+        $rows = $wpdb->get_results("SELECT UNIX_TIMESTAMP(ts) AS t, metric, value FROM $t WHERE device='starlink' AND ts >= UTC_TIMESTAMP() - INTERVAL 400 DAY ORDER BY ts");
+        $by = [];
+        foreach ($rows as $r) $by[(int) $r->t][$r->metric] = (float) $r->value;
+        $out = []; $prev = null; $dish = 1;
+        foreach ($by as $t => $v) {
+            if (isset($v['dish'])) $dish = (int) $v['dish'];
+            $s = ['t' => $t, 'dish' => $dish, 'ping' => $v['ping'] ?? null, 'drop' => $v['drop'] ?? null, 'power' => $v['power'] ?? null, 'dt' => 0, 'e' => 0.0, 'gb' => 0.0, 'n' => 0, 'os' => 0];
+            if ($prev) {
+                $dt = $t - $prev['t'];
+                $s['dt'] = $dt <= 900 ? $dt : 0;                 /* dłuższa luka w danych = czas nieznany, nie liczymy go */
+                $inc = function ($k) use ($v, $prev) {           /* przyrost licznika; spadek = licznik wyzerowany */
+                    if (!isset($v[$k]) || !isset($prev['raw'][$k])) return 0.0;
+                    $d = $v[$k] - $prev['raw'][$k];
+                    return $d >= 0 ? $d : $v[$k];
+                };
+                $s['e'] = $inc('energy_total'); $s['gb'] = $inc('dl_gb') + $inc('ul_gb');
+                $s['n'] = (int) round($inc('outages')); $s['os'] = (int) round($inc('outage_s'));
+            }
+            $s['raw'] = array_intersect_key($v, array_flip(['energy_total', 'dl_gb', 'ul_gb', 'outages', 'outage_s']));
+            $out[] = $s; $prev = $s;
+        }
+        foreach ($out as &$s) unset($s['raw']);
+        return $out;
+    }, 300);
+}
+
+function sdl_pct($a, $p) {
+    if (!$a) return null;
+    sort($a); $i = ($p / 100) * (count($a) - 1); $lo = (int) floor($i); $hi = (int) ceil($i);
+    return $a[$lo] + ($a[$hi] - $a[$lo]) * ($i - $lo);
+}
+
+function sdl_starlink_agg($S) {
+    $sec = 0; $e = 0; $gb = 0; $n = 0; $os = 0; $ping = []; $drop = []; $pw = []; $long = null;
+    foreach ($S as $s) {
+        $sec += $s['dt']; $e += $s['e']; $gb += $s['gb']; $n += $s['n']; $os += $s['os'];
+        if ($s['ping'] !== null) $ping[] = $s['ping'];
+        if ($s['drop'] !== null) $drop[] = $s['drop'];
+        if ($s['power'] !== null) $pw[] = $s['power'];
+        if ($s['n'] >= 1 && (!$long || $s['os'] / $s['n'] > $long[0])) $long = [$s['os'] / $s['n'], $s['t']];
+    }
+    $h = $sec / 3600;
+    $w = $h >= 1 && $e > 0 ? $e * 1000 / $h : ($pw ? array_sum($pw) / count($pw) : null);
+    return [
+        'hours' => $h, 'from' => $S ? $S[0]['t'] : null, 'to' => $S ? end($S)['t'] : null,
+        'ping_med' => sdl_pct($ping, 50), 'ping_p95' => sdl_pct($ping, 95),
+        'drop' => $drop ? array_sum($drop) / count($drop) : null,
+        'watt' => $w, 'kwh_day' => $w !== null ? $w * 24 / 1000 : null,
+        'gb' => $gb, 'wh_gb' => $gb > 1 && $e > 0 ? $e * 1000 / $gb : null,
+        'outages' => $n, 'outage_s' => $os, 'per_day' => $h >= 1 ? $n / ($h / 24) : null,
+        'avail' => $sec > 0 ? max(0, 1 - $os / $sec) * 100 : null, 'longest' => $long,
+    ];
+}
+
+function sdl_starlink_data() {
+    return sdl_cached('sl_data1', function () {
+        $S = sdl_starlink_samples();
+        $now = time();
+        $win = function ($days) use ($S, $now) { return array_values(array_filter($S, function ($s) use ($days, $now) { return $s['t'] >= $now - $days * 86400; })); };
+        $w7 = $win(7); $w30 = $win(30);
+        $a7 = sdl_starlink_agg($w7); $a30 = sdl_starlink_agg($w30);
+        /* udział w zużyciu domu – licznik całego domu w tym samym oknie */
+        $share = null;
+        if ($a7['from'] && $a7['hours'] >= 1) {
+            global $wpdb; $t = sdl_table();
+            $dom = $wpdb->get_row($wpdb->prepare("SELECT MAX(value) - MIN(value) AS kwh FROM $t WHERE device='dom' AND metric='energy_total' AND ts BETWEEN FROM_UNIXTIME(%d) AND FROM_UNIXTIME(%d)", $a7['from'], $a7['to']));
+            $dom_kwh = $dom && $dom->kwh > 0 ? (float) $dom->kwh : null;
+            $sl_kwh = array_sum(array_column($w7, 'e'));
+            if ($dom_kwh && $sl_kwh > 0) $share = $sl_kwh / $dom_kwh * 100;
+        }
+        $hours = array_fill(0, 24, 0);
+        foreach ($w30 as $s) if ($s['n'] > 0) $hours[(int) wp_date('G', $s['t'], sdl_tz())] += $s['n'];
+        $dish = [];
+        foreach ([1, 2] as $d) { $x = array_values(array_filter($S, function ($s) use ($d) { return $s['dish'] === $d; })); $dish[$d] = $x ? sdl_starlink_agg($x) : null; }
+        return ['w7' => $a7, 'w30' => $a30, 'share' => $share, 'hours' => $hours, 'dish' => $dish];
+    }, 300);
+}
+
+/* opis okna pomiaru: „ostatnie 7 dni” albo „od 8.12 (14 h pomiaru)” */
+function sdl_sl_period($a, $days) {
+    if (!$a['from']) return 'czekamy na pierwsze dane';
+    if ($a['hours'] >= $days * 24 - 12) return 'ostatnie ' . $days . ' dni';
+    $h = $a['hours'];
+    return 'od ' . wp_date('j.m', $a['from'], sdl_tz()) . ' (' . ($h < 48 ? round($h) . ' h' : sdl_num($h / 24, 0) . ' dni') . ' pomiaru)';
+}
+
 add_shortcode('sdl_starlink', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
+    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    wp_enqueue_script('sdl-starlink', SDL_URL . 'assets/sdl-starlink.js', ['chartjs'], SDL_VER, true);
     $st = sdl_stream_stats();
-    $names = ['heiko' => 'Pompa ciepła', 'dom' => 'Cały dom (licznik)', 'reqnet' => 'Rekuperator', 'maty' => 'Maty i zawór mieszający', 'pompa_cwu' => 'Pompa cyrkulacyjna CWU', 'serwer' => 'Serwer domowy'];
+    $names = ['heiko' => 'Pompa ciepła', 'dom' => 'Cały dom (licznik)', 'reqnet' => 'Rekuperator', 'maty' => 'Maty i zawór mieszający', 'pompa_cwu' => 'Pompa cyrkulacyjna CWU', 'serwer' => 'Serwer domowy', 'starlink' => 'Antena Starlink'];
     $pushes = 288; $bytes_push = 1200;                         /* jedna wysyłka: wszystkie urządzenia, ok. 1,2 KB danych */
     $mb_day = $pushes * $bytes_push / 1e6; $mb_https = 3.5;
     $sec = $mb_https * 8 / 200;                                 /* przy 200 Mbit/s */
@@ -1108,6 +1207,80 @@ add_shortcode('sdl_starlink', function () {
     <div class="sdl-kpi"><div class="sdl-kpi-label">Sieć mesh</div><div class="sdl-kpi-val sdl-kpi-txt">2 × Router Mini</div><div class="sdl-kpi-sub">Wi-Fi w całym domu i gniazda LAN dla komputerów stacjonarnych</div></div>
   </div>
   <p>Stalowe ściany zatrzymują nie tylko sygnał z zewnątrz, ale też Wi-Fi między kontenerami. Dlatego oprócz głównego routera pracują dwa routery Mini w sieci mesh – rozprowadzają Wi-Fi po całym domu, a komputery stacjonarne są podłączone do nich przewodem LAN.</p>
+<?php $L = sdl_now_latest('starlink'); $lv = $L['values']; $fresh = $L['ts'] && $L['ts'] > time() - 1200;
+        $D = sdl_starlink_data(); $a7 = $D['w7']; $a30 = $D['w30']; $price = sdl_kwh_price();
+        $dname = [1 => 'Starlink Mini', 2 => 'Starlink Standard']; $cur = (int) ($lv['dish'] ?? 1);
+        $ago = $L['ts'] ? max(0, (int) round((time() - $L['ts']) / 60)) : null;
+        $kwh_m = $a7['kwh_day'] !== null ? $a7['kwh_day'] * 30.4 : null;
+        $sky = !$fresh ? '–' : (!empty($lv['obstructed']) ? 'coś zasłania' : 'bez przeszkód');
+        $hmax = max(1, max($D['hours'])); ?>
+  <h3 class="sdl-bil-h" id="lacze-na-zywo">Łącze na żywo</h3>
+  <div class="sdl-status sdl-sl-status"><span class="sdl-dot<?php echo $fresh && ($lv['online'] ?? 1) ? ' sdl-dot-on' : ''; ?>"></span><span><?php
+    if (!$L['ts']) echo 'czekamy na pierwsze odczyty z anteny';
+    elseif (!$fresh) echo 'brak świeżych odczytów (ostatni ' . esc_html(sdl_when($L['ts'])) . ') – łącze lub wysyłka danych chwilowo nie działa';
+    else echo (($lv['online'] ?? 1) ? 'połączone' : 'brak połączenia z siecią Starlink') . ' · pracuje antena <b>' . esc_html($dname[$cur] ?? 'Starlink') . '</b> · odczyt sprzed ' . (int) $ago . ' min'; ?></span></div>
+  <div class="sdl-kpis">
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Opóźnienie (ping)</div><div class="sdl-kpi-val"><?php echo $fresh ? sdl_num($lv['ping'] ?? null, 0) : '–'; ?> <small>ms</small></div><div class="sdl-kpi-sub">ostatni odczyt z anteny</div></div>
+    <div class="sdl-kpi" style="border-top-color:#22c55e"><div class="sdl-kpi-label">Utracone pakiety</div><div class="sdl-kpi-val"><?php echo $fresh ? sdl_num($lv['drop'] ?? null, 1) : '–'; ?> <small>%</small></div><div class="sdl-kpi-sub">ostatni odczyt z anteny</div></div>
+    <div class="sdl-kpi" style="border-top-color:#eab308"><div class="sdl-kpi-label">Pobór prądu</div><div class="sdl-kpi-val"><?php echo $fresh ? sdl_num($lv['power'] ?? null, 0) : '–'; ?> <small>W</small></div><div class="sdl-kpi-sub">antena wg własnego pomiaru</div></div>
+    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Widok nieba</div><div class="sdl-kpi-val sdl-kpi-txt"><?php echo esc_html($sky); ?></div><div class="sdl-kpi-sub">ogrzewanie (topienie śniegu): <?php echo $fresh ? (!empty($lv['heating']) ? 'włączone' : 'wyłączone') : '–'; ?></div></div>
+  </div>
+  <div class="sdl-card sdl-sl-chart" data-sl-url="<?php echo esc_attr(rest_url('sdl/v1/series')); ?>">
+    <div class="sdl-head"><h3>Opóźnienie i pobór prądu</h3><div class="sdl-range"><button type="button" class="on" data-sl-range="48h">48 h</button><button type="button" data-sl-range="7d">7 dni</button><button type="button" data-sl-range="30d">30 dni</button></div></div>
+    <div class="sdl-canvas"><canvas data-sl="chart" role="img" aria-label="Wykres opóźnienia (ping), poboru prądu anteny Starlink i przerw w łączności"></canvas></div>
+    <p class="sdl-note">Odczyty co 5 minut (dla 7 i 30 dni – średnie godzinne i 4-godzinne). Czerwone słupki to okresy, w których łącze choć na chwilę zniknęło.</p>
+  </div>
+
+  <h3 class="sdl-bil-h" id="stabilnosc-lacza">Jak stabilne jest łącze</h3>
+  <p>Satelita to nie światłowód: antena co kilkanaście sekund przełącza się między satelitami, a w nocy instaluje aktualizacje. Zamiast obietnic z katalogu – liczby z naszego dachu.</p>
+  <div class="sdl-kpis">
+    <div class="sdl-kpi" style="border-top-color:#22c55e"><div class="sdl-kpi-label">Dostępność</div><div class="sdl-kpi-val"><?php echo sdl_num($a7['avail'], 2); ?> <small>%</small></div><div class="sdl-kpi-sub">czas z działającym łączem · <?php echo esc_html(sdl_sl_period($a7, 7)); ?></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Przerwy na dobę</div><div class="sdl-kpi-val"><?php echo sdl_num($a7['per_day'], 1); ?></div><div class="sdl-kpi-sub"><?php echo (int) $a7['outages']; ?> przerw, łącznie <?php echo $a7['outage_s'] < 120 ? (int) $a7['outage_s'] . ' s' : sdl_num($a7['outage_s'] / 60, 0) . ' min'; ?> · <?php echo esc_html(sdl_sl_period($a7, 7)); ?></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Najdłuższa przerwa</div><div class="sdl-kpi-val"><?php echo $a30['longest'] ? ($a30['longest'][0] < 120 ? sdl_num($a30['longest'][0], 0) . ' <small>s</small>' : sdl_num($a30['longest'][0] / 60, 0) . ' <small>min</small>') : '–'; ?></div><div class="sdl-kpi-sub"><?php echo $a30['longest'] ? esc_html(sdl_when($a30['longest'][1])) . ' · ' : 'brak przerw · '; echo esc_html(sdl_sl_period($a30, 30)); ?></div></div>
+    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Ping: typowy / gorszy</div><div class="sdl-kpi-val"><?php echo sdl_num($a7['ping_med'], 0); ?> <small>/ <?php echo sdl_num($a7['ping_p95'], 0); ?> ms</small></div><div class="sdl-kpi-sub">mediana / 95% odczytów poniżej · <?php echo esc_html(sdl_sl_period($a7, 7)); ?></div></div>
+  </div>
+  <div class="sdl-card">
+    <div class="sdl-head"><h3>O której zdarzają się przerwy</h3><span class="sdl-note" style="margin:0"><?php echo esc_html(sdl_sl_period($a30, 30)); ?></span></div>
+    <div class="sdl-sl-hours" role="img" aria-label="Liczba przerw w łączności według godziny doby"><?php foreach ($D['hours'] as $h => $c) echo '<span style="height:' . ($c ? max(4, round($c / $hmax * 100)) : 2) . '%" title="' . $h . ':00–' . $h . ':59 – przerw: ' . (int) $c . '"></span>'; ?></div>
+    <div class="sdl-sl-hl"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span></div>
+    <p class="sdl-note">Przerwa to co najmniej kilka sekund, w których antena gubi co najmniej połowę pakietów albo w ogóle nie odpowiada (Home Assistant sprawdza ją co 5 sekund). Krótsze „mrugnięcia” nie są liczone. Pomiar od 8.12.2026.</p>
+  </div>
+
+  <h3 class="sdl-bil-h" id="prad-starlinka">Ile prądu zjada internet</h3>
+  <p>Antena pracuje całą dobę, więc nawet niewielka moc się sumuje. Katalog Starlinka podaje dla anteny Mini średnio 25–40 W<?php if ($D['dish'][1] && $D['dish'][1]['watt']) echo ' – u nas Mini bierze średnio ' . sdl_num($D['dish'][1]['watt'], 0) . ' W'; ?>.</p>
+  <div class="sdl-kpis">
+    <div class="sdl-kpi" style="border-top-color:#eab308"><div class="sdl-kpi-label">Średnio na dobę</div><div class="sdl-kpi-val"><?php echo sdl_num($a7['kwh_day'], 2); ?> <small>kWh</small></div><div class="sdl-kpi-sub">śr. moc <?php echo sdl_num($a7['watt'], 0); ?> W · <?php echo esc_html(sdl_sl_period($a7, 7)); ?></div></div>
+    <div class="sdl-kpi" style="border-top-color:#eab308"><div class="sdl-kpi-label">Na miesiąc</div><div class="sdl-kpi-val"><?php echo sdl_num($kwh_m, 0); ?> <small>kWh</small></div><div class="sdl-kpi-sub">ok. <?php echo sdl_num($kwh_m !== null ? $kwh_m * $price : null, 0); ?> zł przy <?php echo sdl_num($price, 2); ?> zł/kWh</div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Udział w zużyciu domu</div><div class="sdl-kpi-val"><?php echo sdl_num($D['share'], 1); ?> <small>%</small></div><div class="sdl-kpi-sub">licznik całego domu, ten sam okres</div></div>
+    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Za 1 GB danych</div><div class="sdl-kpi-val"><?php echo sdl_num($a7['wh_gb'], 1); ?> <small>Wh</small></div><div class="sdl-kpi-sub">prąd anteny / pobrane i wysłane dane (<?php echo sdl_num($a7['gb'], 0); ?> GB)</div></div>
+  </div>
+
+  <h3 class="sdl-bil-h" id="mini-kontra-standard">Mini kontra Standard</h3>
+  <p>Mamy obie anteny. Każda popracuje na tym samym dachu, z tym samym routerem i tym samym domem w tle – porównanie rośnie z każdym dniem pomiaru.</p>
+  <?php $M = $D['dish'][1]; $St = $D['dish'][2];
+        $cell = function ($a, $f) { return $a ? $f($a) : '<span class="sdl-sl-wait">czeka na podłączenie</span>'; };
+        $rows = [
+          ['Dni pomiaru', function ($a) { return sdl_num($a['hours'] / 24, 1); }],
+          ['Ping – mediana', function ($a) { return sdl_num($a['ping_med'], 0) . ' ms'; }],
+          ['Ping – 95% odczytów poniżej', function ($a) { return sdl_num($a['ping_p95'], 0) . ' ms'; }],
+          ['Utracone pakiety (średnio)', function ($a) { return sdl_num($a['drop'], 2) . ' %'; }],
+          ['Dostępność', function ($a) { return sdl_num($a['avail'], 2) . ' %'; }],
+          ['Przerwy na dobę', function ($a) { return sdl_num($a['per_day'], 1); }],
+          ['Pobór średni', function ($a) { return sdl_num($a['watt'], 0) . ' W'; }],
+          ['Energia na dobę / miesiąc', function ($a) { return sdl_num($a['kwh_day'], 2) . ' / ' . sdl_num($a['kwh_day'] !== null ? $a['kwh_day'] * 30.4 : null, 0) . ' kWh'; }],
+        ]; ?>
+  <div class="sdl-card">
+    <div class="sdl-table-wrap"><table class="sdl-table sdl-sl-cmp">
+      <thead><tr><th scope="col"></th><th scope="col">Starlink Mini</th><th scope="col">Starlink Standard</th></tr></thead>
+      <tbody>
+      <?php foreach ($rows as [$lab, $f]) echo '<tr><td>' . esc_html($lab) . '</td><td>' . $cell($M, $f) . '</td><td>' . $cell($St, $f) . '</td></tr>'; ?>
+      <tr><td>Prędkość pobierania / wysyłania</td><td colspan="2" class="sdl-sl-wait">jeszcze nie mierzymy – opis pod tabelą</td></tr>
+      <tr><td>Katalog: pobór średni</td><td>25–40 W</td><td>ok. 75–100 W*</td></tr>
+      </tbody>
+    </table></div>
+    <p class="sdl-note">Anteny pracują w różnych dniach, więc pogoda i obciążenie sieci nie są identyczne – porównanie nabierze sensu po kilku tygodniach każdej z nich. Prędkości łącza na razie nie podajemy: Home Assistant widzi tylko bieżący ruch w domu, a nie możliwości łącza – do uczciwego porównania potrzebne są osobne testy prędkości o stałych porach. * wg danych sprzedawców, sprawdzimy pomiarem.</p>
+  </div>
+<?php echo sdl_sr_block('<p>Starlink na żywo (' . esc_html(sdl_when($L['ts'])) . '): antena ' . esc_html($dname[$cur] ?? 'Starlink') . ', ping ' . sdl_num($lv['ping'] ?? null, 0) . ' ms, utracone pakiety ' . sdl_num($lv['drop'] ?? null, 1) . ' %, pobór ' . sdl_num($lv['power'] ?? null, 0) . ' W. ' . esc_html(ucfirst(sdl_sl_period($a7, 7))) . ': dostępność ' . sdl_num($a7['avail'], 2) . ' %, przerwy na dobę ' . sdl_num($a7['per_day'], 1) . ', ping mediana ' . sdl_num($a7['ping_med'], 0) . ' ms, 95% poniżej ' . sdl_num($a7['ping_p95'], 0) . ' ms, energia ' . sdl_num($a7['kwh_day'], 2) . ' kWh/dobę.</p>'); ?>
 
   <h3 class="sdl-bil-h">Ciekawostka: ile danych dom wysyła na tę stronę</h3>
   <p>Wszystkie liczby, wykresy i kafelki na tej stronie przychodzą prosto z naszego domu – przez to samo łącze satelitarne. Co 5 minut Home Assistant zbiera odczyty ze wszystkich urządzeń i wysyła je tutaj: to <?php echo (int) $pushes; ?> wysyłek na dobę, za każdym razem ok. 56 wartości (temperatury, moce, liczniki energii, przepływy powietrza).</p>
@@ -2450,7 +2623,7 @@ add_action('init', function () {
         . "- `GET {$api}series?device=heiko&range=24h|7d|30d&metrics=power,noel_top` – przebieg w czasie.\n"
         . "- `GET {$api}events?device=heiko_defrost` – zdarzenia odszraniania.\n"
         . "- `GET {$api}defrost_stats` – odszranianie dobami: [data, liczba, minuty, śr. temp. zewn., wilgotność %, godziny pracy sprężarki, czy doba bieżąca].\n"
-        . "- Łączność: " . $u('/starlink/') . " – internet satelitarny Starlink (antena Mini, router Gen3, 2 routery Mini w sieci mesh) i statystyki przesyłu danych z domu na stronę.\n"
+        . "- Łączność: " . $u('/starlink/') . " – internet satelitarny Starlink (antena Mini, router Gen3, 2 routery Mini w sieci mesh): łącze na żywo (ping, utracone pakiety, pobór prądu), dostępność i przerwy, zużycie energii anteny, porównanie anten Mini i Standard oraz statystyki przesyłu danych z domu na stronę. Dane: /wp-json/sdl/v1/latest?device=starlink.\n"
         . "- `GET {$api}seasons` – dobowe zużycie prądu pompy i średnia temperatura zewnętrzna (od 01.2026), trendy dla sezonów grzewczych i porównanie przy tej samej temperaturze (efekt obmurowania podłogi). Obliczenia strat ciepła (OZC) są opisane na stronie projektu.\n\n"
         . "Urządzenia (DEVICE) i metryki:\n"
         . "- `dom` – cały dom: `power` [W], `l1` `l2` `l3` [W], `energy_total` [kWh, licznik narastający], `outdoor` [°C].\n"
@@ -2686,6 +2859,10 @@ add_action('admin_menu', function () {
 
 function sdl_settings_page() {
     if (!current_user_can('manage_options')) return;
+    if (isset($_POST['sdl_kwh_price']) && check_admin_referer('sdl_price')) {
+        $p = (float) str_replace(',', '.', wp_unslash($_POST['sdl_kwh_price']));
+        if ($p > 0 && $p < 10) { update_option('sdl_kwh_price', $p, false); echo '<div class="notice notice-success"><p>Zapisano cenę prądu.</p></div>'; }
+    }
     if (isset($_POST['sdl_regen']) && check_admin_referer('sdl_regen')) {
         update_option('sdl_token', wp_generate_password(40, false), false);
         echo '<div class="notice notice-success"><p>Wygenerowano nowy token. Zaktualizuj go w Home Assistant.</p></div>';
@@ -2712,6 +2889,9 @@ function sdl_settings_page() {
           · <a href="<?php echo esc_url(add_query_arg('sdl_check', 1)); ?>">Sprawdź teraz</a>
         </td></tr>
       </table>
+      <form method="post"><?php wp_nonce_field('sdl_price'); ?>
+        <p><label>Cena prądu do kosztów na stronach (zł/kWh brutto): <input type="text" name="sdl_kwh_price" size="6" value="<?php echo esc_attr(sdl_num(sdl_kwh_price(), 2)); ?>"></label> <button class="button">Zapisz</button></p>
+      </form>
       <form method="post"><?php wp_nonce_field('sdl_regen'); ?>
         <p><button class="button" name="sdl_regen" value="1" onclick="return confirm('Stary token przestanie działać. Kontynuować?')">Wygeneruj nowy token</button></p>
       </form>
