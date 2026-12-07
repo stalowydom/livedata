@@ -270,3 +270,13 @@ a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow
 .sdl-mies-next-t{color:#fff;font-weight:700;margin-bottom:4px}
 .sdl-mies-next p{margin:0;color:var(--sdl-muted)}
 @media (max-width:760px){.sdl-mies-chart{gap:3px;height:220px}.sdl-mies-val{font-size:9px;writing-mode:vertical-rl;transform:rotate(180deg);padding-bottom:4px}}
+/* Starlink na żywo */
+.sdl-sl-status .sdl-dot-on{background:#22c55e;animation:sdl-pulse 2s infinite}
+.sdl-sl-status b{color:#fff}
+.sdl-sl-hours{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;align-items:end;height:90px;margin-top:6px}
+.sdl-sl-hours span{background:#3b82f6;border-radius:2px 2px 0 0;min-height:2px}
+.sdl-sl-hl{display:grid;grid-template-columns:repeat(4,1fr);font-size:12px;color:var(--sdl-muted);margin-top:4px}
+.sdl-sl-wait{color:var(--sdl-muted);font-style:italic}
+.sdl-table.sdl-sl-cmp th,.sdl-table.sdl-sl-cmp td{white-space:normal;vertical-align:top}
+.sdl-table.sdl-sl-cmp td:first-child{width:42%}
+@media (max-width:600px){.sdl-table.sdl-sl-cmp th,.sdl-table.sdl-sl-cmp td{padding:6px;font-size:13px}}
