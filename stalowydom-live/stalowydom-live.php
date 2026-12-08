@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.69.0
+Version: 1.70.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.69.0');
+define('SDL_VER', '1.70.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -819,7 +819,7 @@ add_shortcode('sdl_dom', function ($atts) {
     echo sdl_dom_row('HEIKO', 'sdl-n-heiko', 'Pompa ciepła 15 kW', 'Powietrze–woda, sterowana lokalnie z Home Assistant.',
         [['Teraz', '<span data-d="heiko_mode">' . esc_html(sdl_heiko_mode_txt()) . '</span>'], ['Sprężarka', sdl_v('heiko', 'hz', 'Hz', 0)], ['Harmonogram', '<span data-d="heiko_sched">' . esc_html(sdl_heiko_sched_txt()) . '</span>'], 'br', ['Moc teraz', sdl_v('heiko', 'power', 'W', 0)], ['Wczoraj', '<span data-d="heiko_yday">–</span> kWh'], ['Dziś: CO / CWU', '<span data-d="heiko_co">–</span> / <span data-d="heiko_cwu">–</span> kWh'], ['Starty dziś', sdl_v('heiko', 'starts', '', 0)], ['<span data-d="heiko_mcur_name">Ten miesiąc</span>', '<span data-d="heiko_mcur">–</span> kWh'], ['<span data-d="heiko_mprev_name">Poprzedni miesiąc</span>', '<span data-d="heiko_mprev">–</span> kWh'], ['Odszranianie dziś', '<span data-d="heiko_defrost">–</span>'], ['Zasilanie z PC', sdl_v('heiko', 'supply', '°C'), 'running']], $heiko);
     echo sdl_dom_row('NOEL', 'sdl-n-noel', 'Bufor 625 l z wężownicą CWU', 'Woda grzewcza z pompy, wężownica CWU i wężownica mat kapilarnych.',
-        [['Góra', sdl_v('heiko', 'noel_top', '°C')], ['Środek', sdl_v('heiko', 'noel_mid', '°C')], ['Dół', sdl_v('heiko', 'noel_bot', '°C')]], $heiko);
+        [['Góra', sdl_v('heiko', 'noel_top', '°C')], ['Środek', sdl_v('heiko', 'noel_mid', '°C')], ['Dół', sdl_v('heiko', 'noel_bot', '°C')]], home_url('/zbiornik-noel/'));
     echo sdl_dom_row('reQnet', '', 'Rekuperator entalpiczny', 'Wentylacja z odzyskiem ciepła i wilgoci.',
         [['Wymiana powietrza (nawiew / wyciąg)', sdl_v('reqnet', 'flow_in', '', 0) . ' / ' . sdl_v('reqnet', 'flow_out', 'm³/h', 0)], 'br',
          ['Czerpnia', sdl_v('reqnet', 'czerpnia', '°C')], ['Nawiew', sdl_v('reqnet', 'nawiew', '°C')], ['Wyciąg / wyrzutnia', sdl_v('reqnet', 'wyciag', '', 1) . ' / ' . sdl_v('reqnet', 'wyrzutnia', '°C')], 'br',
@@ -2144,6 +2144,62 @@ add_shortcode('sdl_reqnet', function () {
     return ob_get_clean();
 });
 
+/* ---------- [sdl_noel] – podstrona zbiornika NOEL (/zbiornik-noel/): budowa, przekrój, liczby z cykli pompy, wężownica kontra wymiennik ---------- */
+add_shortcode('sdl_noel', function () {
+    wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
+    wp_enqueue_script('sdl', SDL_URL . 'assets/sdl.js', ['chartjs'], SDL_VER, true);
+    ob_start(); ?>
+<div class="sdl-wrap sdl-bilans sdl-noel">
+  <p class="sdl-bil-lead">Serce naszej instalacji: higieniczny zasobnik 625 l, który przyjmuje ciepło z pompy, oddaje je matom kapilarnym przez wężownicę i grzeje ciepłą wodę – bez stania wody użytkowej w zbiorniku. Zebraliśmy tu wszystko, co o nim zmierzyliśmy i czego się nauczyliśmy.</p>
+<div class="sdl-kpis">
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Góra (teraz)</div><div class="sdl-kpi-val"><?php echo sdl_v('heiko', 'noel_top', '°C'); ?></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Środek (teraz)</div><div class="sdl-kpi-val"><?php echo sdl_v('heiko', 'noel_mid', '°C'); ?></div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Dół (teraz)</div><div class="sdl-kpi-val"><?php echo sdl_v('heiko', 'noel_bot', '°C'); ?></div></div>
+  </div>
+  <div class="sdl-kpis">
+<div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Pojemność netto</div><div class="sdl-kpi-val">625 <small>l</small></div><div class="sdl-kpi-sub">typoszereg „700 l” (brutto)</div></div>
+<div class="sdl-kpi"><div class="sdl-kpi-label">Magazyn ciepła</div><div class="sdl-kpi-val">0,73 <small>kWh/K</small></div><div class="sdl-kpi-sub">625 l × 1,163 Wh/(l·K)</div></div>
+<div class="sdl-kpi" style="border-top-color:#ef4444"><div class="sdl-kpi-label">Strata na wężownicach</div><div class="sdl-kpi-val">CO 4 K · CWU 3 K</div><div class="sdl-kpi-sub">CO: pomiar 8 dni 4–5 K (czujnik TC zawyża ok. 1 K)</div></div></div>
+
+<h3 class="sdl-bil-h" id="co-to-za-zbiornik">1. Co to za zbiornik</h3>
+<p>NOEL 700/2W/40 to zasobnik <b>wykonany na zamówienie</b>. W katalogu dolna wężownica jest przeznaczona do kolektorów słonecznych; nasza trafiła do dolnej części zbiornika i zasila <b>maty kapilarne na sufitach</b>. Górna wężownica grzeje <b>ciepłą wodę użytkową</b>.</p>
+<p><b>Dlaczego „higieniczny”?</b> Woda pitna nie stoi w zbiorniku – płynie przez miedzianą wężownicę (3,4 m²) i jest podgrzewana na bieżąco. W zbiorniku jest tylko woda grzewcza. Dlatego nie potrzebujemy dezynfekcji termicznej i możemy trzymać ciepłą wodę na rozsądnych 45–48 °C.</p>
+<p><b>Bez anody i bez korozji.</b> Woda grzewcza krąży w zamkniętym obiegu i nie dopływa do niej świeży tlen, więc stalowy płaszcz zbiornika nie koroduje. Nie ma też ogniwa galwanicznego, które trzeba chronić anodą (katodą protektorową) – nie ma co wymieniać ani serwisować.</p>
+<p><b>625 czy 700 litrów?</b> Nazwa to typoszereg („NOEL 700”). Wodę mieści 625 l – tyle liczymy we wszystkich obliczeniach na stronie.</p>
+
+<h3 class="sdl-bil-h" id="przekroj">2. Przekrój: gdzie co siedzi</h3>
+<p>Wysokości zmierzyliśmy sami 29.11.2026. Wężownica mat zajmuje tylko pasmo 65–85 cm, więc nie cały zbiornik pracuje przy ogrzewaniu.</p>
+<?php echo sdl_bufor_svg(); ?>
+
+<h3 class="sdl-bil-h" id="ile-ciepla">3. Ile ciepła mieści</h3>
+<p>Każdy stopień w całym zbiorniku to ok. <b>0,73 kWh</b>. Podgrzanie o 8 K to ok. 5,8 kWh – mniej więcej godzina pracy pompy. Na tym opiera się nasz „ciepłomierz”: z przyrostu temperatury w zbiorniku w czasie cyklu liczymy, ile ciepła pompa dostarczyła, i porównujemy z zużytym prądem (<a href="/heiko/#scop">COP zmierzony</a>). Dokładność tej metody oceniamy na ±10–15 %.</p>
+
+<h3 class="sdl-bil-h" id="w-pracy">4. Zbiornik w pracy: liczby z 8 dni</h3>
+<p>Z danych od 28.11 do 06.12.2026 (99 cykli pompy, w tym 78 grzania domu):</p>
+<div class="sdl-kpis">
+<div class="sdl-kpi"><div class="sdl-kpi-label">Cykl grzania domu</div><div class="sdl-kpi-val">43 <small>min</small></div><div class="sdl-kpi-sub">średnio, ok. 1,84 kWh prądu</div></div>
+<div class="sdl-kpi"><div class="sdl-kpi-label">Dół zbiornika w cyklu</div><div class="sdl-kpi-val">34,9 → 40,4 <small>°C</small></div><div class="sdl-kpi-sub">czujnik pompy, ok. 5,6 K wahania</div></div>
+<div class="sdl-kpi"><div class="sdl-kpi-label">Dół zbiornika vs. woda za wężownicą</div><div class="sdl-kpi-val">5,2 <small>K</small></div><div class="sdl-kpi-sub">38,5 vs. 33,3 °C, średnia godzinowa</div></div></div>
+<p class="sdl-note">Czujnik pompy na dole pokazuje ok. 1 K więcej niż nasz czujnik Zigbee obok, więc rzeczywista strata wężownicy to raczej ok. 4 K. Czujniki skalibrujemy w kąpieli wodnej (lód 0 °C i woda 30/45 °C).</p>
+
+<h3 class="sdl-bil-h" id="waskie-gardlo">5. Wężownica to wąskie gardło</h3>
+<p>Żeby maty dostały wodę 31 °C, zbiornik musi mieć o kilka stopni więcej – a pompa im cieplej grzeje, tym niższy COP. Dlatego planujemy <b>wymiennik płytowy zamiast dolnej wężownicy</b>:</p>
+<table class="sdl-table sdl-table-text"><tr><th></th><th>Dziś (wężownica)</th><th>Plan (wymiennik płytowy)</th></tr>
+<tr><td>Strata temperatury</td><td>CO ok. 4 K, CWU ok. 3 K</td><td>cel 0,6–1 K</td></tr>
+<tr><td>Pobór z zbiornika</td><td>wężownica 65–85 cm</td><td>gniazdo 2" na 97 cm, powrót na 45 cm, własna pompka 0,5–0,6 m³/h</td></tr>
+<tr><td>Strona mat</td><td colspan="2">bez zmian: zawór mieszający i regulacja Sinum</td></tr>
+<tr><td>Spodziewany zysk</td><td colspan="2">6–10 % mniej prądu na ogrzewanie (szacunek, niepotwierdzony)</td></tr></table>
+<p><b>Test 04.12.2026:</b> zadaną obniżyliśmy o 5 K, żeby zasymulować chłodniejszy zbiornik. Moc spadła o 8–9 %, ale sprężarka nie zeszła z ok. 52–55 Hz, a energia na cykl się nie zmieniła. Bez ciepłomierza nie potwierdzimy zysku z COP – dlatego ciepłomierz jest częścią planu.</p>
+
+<h3 class="sdl-bil-h" id="co-dalej">6. Co dalej</h3>
+<ol><li>Kalibracja czujników w całej instalacji (zbiornik, pompa, zawór, pokoje).</li><li>Wymiennik płytowy dla domu (ok. 150 kW katalogowo, przyłącza 1" – zapas, by strata była poniżej 1 K).</li><li>Ciepłomierz na obiegu ogrzewania i CWU.</li><li>Po ociepleniu garażu: osobny bufor 1000 l (ok. 2028).</li></ol>
+<div class="sdl-card" style="border:2px dashed #4b5563;text-align:center"><b>Dane z automatyki zbiornika</b><br>Gdy dołożymy ciepłomierz, pokażemy tu ciepło dostarczone do domu i CWU miesiąc po miesiącu.</div>
+
+  <?php echo sdl_sr_block('<p>Zbiornik NOEL 700/2W/40: 625 l netto, 0,73 kWh/K, higieniczny (woda użytkowa płynie przez wężownicę), wężownica CO 65–85 cm zasila maty kapilarne, wężownica CWU u góry. Temperatury teraz: góra ' . sdl_num(sdl_now_latest('heiko')['values']['noel_top'] ?? null) . ' °C, środek ' . sdl_num(sdl_now_latest('heiko')['values']['noel_mid'] ?? null) . ' °C, dół ' . sdl_num(sdl_now_latest('heiko')['values']['noel_bot'] ?? null) . ' °C. Strata temperatury na wężownicy: CO ok. 4 K, CWU ok. 3 K.</p>'); ?>
+</div>
+<?php return ob_get_clean();
+});
+
 /* ---------- [sdl_maty] – maty kapilarne: kafelki na żywo, wykład o ogrzewaniu promieniowaniem, termowizja (szkic 27.11.2026, treść do akceptacji właściciela) ---------- */
 add_shortcode('sdl_maty', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
@@ -2715,6 +2771,7 @@ add_action('init', function () {
         . "- [Dom na żywo](" . $u('/live/') . "): zużycie energii całego domu i urządzeń, temperatury, wentylacja – dane co 5 minut.\n"
         . "- [Pompa ciepła Heiko Thermal 15 kW](" . $u('/heiko/') . "): moc, zużycie dobowe i miesięczne z podziałem CO/CWU, bufor NOEL 625 l, odszranianie, czuwanie.\n"
         . "- [Rekuperator reQnet reQ V 400 ERV](" . $u('/reqnet/') . "): wentylacja z odzyskiem ciepła i wilgoci – sprawność odzysku, ciepło odzyskane i do dogrzania, koszt wentylacji, test wydajności 110/160/207 m³/h.\n"
+        . "- [Zbiornik NOEL – higieniczny zasobnik 625 l](" . $u('/zbiornik-noel/') . "): budowa, przekrój z wysokościami czujników i króćców, pojemność cieplna 0,73 kWh/K, liczby z cykli pompy, strata na wężownicy CO ok. 4 K i CWU ok. 3 K, plan wymiennika płytowego.\n"
         . "- [Maty kapilarne – grzejemy światłem podczerwonym](" . $u('/maty-kapilarne/') . "): ogrzewanie sufitowe (i podłogowe w łazienkach) matami kapilarnymi – dane na żywo z zaworu mieszającego, moc sufitu 25–32 °C z prawa Stefana–Boltzmanna, temperatura odczuwalna, zdjęcia termowizyjne.\n"
         . "- [Zastosowany sprzęt](" . $u('/sprzet/') . "): urządzenia pracujące w domu.\n"
         . "- [Aquilo WiFi](" . $u('/aquilo/') . "): bezprzewodowy czujnik poziomu szamba.\n"
