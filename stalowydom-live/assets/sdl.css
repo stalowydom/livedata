@@ -290,3 +290,4 @@ a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow
 .sdl-prad-v small{display:block;color:var(--sdl-muted);font-size:12px}
 .sdl-prad-soon{border:2px dashed #4b5563;border-radius:12px;padding:18px;text-align:center;color:var(--sdl-muted);margin-top:18px}.sdl-prad-soon b{color:#fbbf24;font-size:18px}
 @media (max-width:700px){.sdl-prad-row{grid-template-columns:1fr;gap:6px}}
+.sdl-prad-n small{display:block;font-size:12px;opacity:.8}
