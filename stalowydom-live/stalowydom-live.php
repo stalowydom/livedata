@@ -1373,7 +1373,7 @@ add_shortcode('sdl_prad', function () {
     $maxo = max(array_column($okresy, 1));
     ob_start(); ?>
 <div class="sdl-wrap sdl-bilans sdl-prad">
-  <p class="sdl-bil-lead">Ile energii dom pobiera z sieci i ile kosztuje 1&nbsp;kWh. Dane z faktur i odczytów licznika, nie z szacunków. Fotowoltaika z magazynem energii jeszcze nie działa, więc to <b>całe zużycie domu</b> – punkt odniesienia „przed PV”.</p>
+  <p class="sdl-bil-lead">Ile energii dom pobiera z sieci i ile kosztuje 1&nbsp;kWh. Dane z faktur i odczytów licznika, nie z szacunków. Duża fotowoltaika (9,7&nbsp;kWp) z magazynem energii jeszcze nie działa, a mała instalacja 0,32&nbsp;kW pokrywa tylko drobną część, więc pobór z sieci to <b>prawie całe zużycie domu</b> – punkt odniesienia „przed PV”.</p>
   <div class="sdl-kpis">
     <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Od 1 stycznia 2026</div><div class="sdl-kpi-val"><?php echo $f($tot); ?> <small>kWh</small></div><div class="sdl-kpi-sub">do 30 listopada, w tym 607 kWh z 1–12 stycznia</div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Średnia cena od 13.01</div><div class="sdl-kpi-val"><?php echo $f($avg, 2); ?> <small>zł/kWh</small></div><div class="sdl-kpi-sub">brutto, wszystko wliczone (nowa taryfa)</div></div>
@@ -1416,7 +1416,7 @@ add_shortcode('sdl_prad', function () {
   <p class="sdl-note">Średnia cena = kwota faktury brutto ÷ rozliczone kWh (energia, dystrybucja i opłaty stałe razem).</p>
 
   <h3 class="sdl-bil-h" id="od-budowy">Od budowy do pompy ciepła</h3>
-  <p>Poniżej cała historia poboru z sieci od początku, z licznika ENEA. Wszystkie liczby to <b>energia pobrana z sieci</b> w danym okresie (różnica odczytów licznika). Fotowoltaiki jeszcze nie mamy, więc to jest całe zużycie domu: ogrzewanie, ciepła woda, rekuperator, kuchnia, serwer i wszystko inne.</p>
+  <p>Poniżej cała historia poboru z sieci od początku, z licznika ENEA. Wszystkie liczby to <b>energia pobrana z sieci</b> w danym okresie (różnica odczytów licznika). Dużej fotowoltaiki jeszcze nie mamy (jest tylko mała instalacja 0,32 kW), więc to jest prawie całe zużycie domu: ogrzewanie, ciepła woda, rekuperator, kuchnia, serwer i wszystko inne.</p>
   <p><b>Skąd takie okresy, a nie miesiące?</b> Do końca 2025 roku faktury rozliczały nas w dłuższych okresach (rok, potem kilka miesięcy), a odczyty licznika są w nich tylko co kilka miesięcy. Miesięczne wartości mamy dopiero od 13 stycznia 2026, kiedy przeszliśmy na rozliczenie miesięczne i nową taryfę. Dlatego do porównań używamy <b>kWh na dobę</b>: okres 3-miesięczny można wtedy uczciwie zestawić z 11-miesięcznym.</p>
   <p><b>Jak to czytać:</b> pasek pokazuje sumę kWh w okresie (najdłuższy pasek = największy pobór), a pod nią średnie zużycie na dobę. Kolor mówi o stanie domu: szary to budowa, pomarańczowy to dom pusty i lekko ogrzewany, czerwony to dom zamieszkany z ogrzewaniem grzałkami, niebieski to pompa ciepła (uruchomiona 25 grudnia 2025). W okresie kwiecień–grudzień 2025 siedem ostatnich dni to już pompa.</p>
   <div class="sdl-card sdl-prad-tl">
@@ -1426,7 +1426,7 @@ add_shortcode('sdl_prad', function () {
     <p class="sdl-note"><b>Czego z tego nie wolno wyciągać:</b> zim 2025 i 2026 nie da się porównać wprost. W pierwszym kwartale 2025 dom był niezamieszkany, grzany do ok. 16 °C i bez ciepłej wody (35 kWh na dobę), a w 2026 mieszkamy w nim i grzejemy do pełnej temperatury. Średnia doba w okresie kwiecień–grudzień 2025 (33 kWh) zawiera lato bez ogrzewania, więc też nie jest porównywalna z całym rokiem 2026. Uczciwe porównanie „grzałki kontra pompa ciepła” zrobimy, gdy będziemy mieć miesięczne odczyty z 2025 roku.</p>
   </div>
   <div class="sdl-prad-soon"><b>Wkrótce: fotowoltaika 9,7 kWp i magazyn energii 20 kWh</b><br>Gdy instalacja ruszy, dołożymy tu, ile z tego poboru zniknie.</div>
-  <?php echo sdl_sr_block('<p>Pobór energii z sieci (całe zużycie domu, bez fotowoltaiki): od 1.01 do 30.11.2026 ' . $f($tot) . ' kWh, średnia cena od 13.01 ' . $f($avg, 2) . ' zł/kWh brutto. Miesiące 2026 (kWh): ' . esc_html(implode(', ', array_map(function ($r) { return $r[1] . ' ' . $r[2]; }, $m))) . '. Okresy: ' . esc_html(implode('; ', array_map(function ($o) use ($f) { return $o[0] . ' ' . $f($o[1]) . ' kWh, ' . $f($o[1] / $o[2], 1) . ' kWh na dobę (' . $o[3] . ')'; }, $okresy))) . '.</p>'); ?>
+  <?php echo sdl_sr_block('<p>Pobór energii z sieci (prawie całe zużycie domu, bez dużej fotowoltaiki): od 1.01 do 30.11.2026 ' . $f($tot) . ' kWh, średnia cena od 13.01 ' . $f($avg, 2) . ' zł/kWh brutto. Miesiące 2026 (kWh): ' . esc_html(implode(', ', array_map(function ($r) { return $r[1] . ' ' . $r[2]; }, $m))) . '. Okresy: ' . esc_html(implode('; ', array_map(function ($o) use ($f) { return $o[0] . ' ' . $f($o[1]) . ' kWh, ' . $f($o[1] / $o[2], 1) . ' kWh na dobę (' . $o[3] . ')'; }, $okresy))) . '.</p>'); ?>
 </div>
 <?php
     return ob_get_clean();
