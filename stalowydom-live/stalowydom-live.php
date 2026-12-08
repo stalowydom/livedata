@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.70.2
+Version: 1.70.3
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.70.2');
+define('SDL_VER', '1.70.3');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1361,7 +1361,7 @@ add_shortcode('sdl_prad', function () {
     $okresy = [
         ['04.2023–12.2024', 4463, 641, 'budowa i rozruch instalacji', '#64748b'],
         ['01–12.2025', 12148, 365, 'grzałki w zbiorniku, od 25.12.2025 pompa ciepła', '#ef4444'],
-        ['01.01–30.11.2026', 8827, 334, 'pompa ciepła (od 13.01 nowa taryfa G11)', '#3b82f6'],
+        ['01.01–30.11.2026', 8827, 334, 'pompa ciepła, od 13.01 nowa taryfa G11', '#3b82f6'],
     ];
     $tot = 0; $maxk = 0; $maxn = '';
     foreach ($m as $r) { $tot += $r[2]; if ($r[2] > $maxk) { $maxk = $r[2]; $maxn = $r[1]; } }
@@ -2785,7 +2785,7 @@ add_action('init', function () {
         . "- `GET {$api}events?device=heiko_defrost` – zdarzenia odszraniania.\n"
         . "- `GET {$api}defrost_stats` – odszranianie dobami: [data, liczba, minuty, śr. temp. zewn., wilgotność %, godziny pracy sprężarki, czy doba bieżąca].\n"
         . "- Łączność: " . $u('/starlink/') . " – internet satelitarny Starlink (plan W domu – Max od 8.12.2026, wcześniej 200 Mb/s; antena Mini, router Gen3, 2 routery Mini w sieci mesh): łącze na żywo (ping, utracone pakiety, pobór prądu), dostępność i przerwy, zużycie energii anteny, porównanie anten Mini i Standard oraz statystyki przesyłu danych z domu na stronę. Dane: /wp-json/sdl/v1/latest?device=starlink.\n"
-        . "- Prąd z sieci: " . $u('/prad/') . " – pobór energii z sieci (całe zużycie domu, PV jeszcze nie działa): kWh miesięcznie w 2026 i średnia cena za kWh, okresy 2023–2026 z opisem stanu domu. Dane z faktur i odczytów licznika, wpisane ręcznie.\n"
+        . "- Prąd z sieci: " . $u('/prad/') . " – pobór energii z sieci (prawie całe zużycie domu; duża PV 9,7 kWp jeszcze nie działa, mała instalacja 0,32 kW pokrywa tylko drobną część): kWh miesięcznie w 2026 i średnia cena za kWh, okresy 2023–2026 (budowa i rozruch, grzałki, pompa ciepła). Dane z faktur i odczytów licznika, wpisane ręcznie.\n"
         . "- `GET {$api}seasons` – dobowe zużycie prądu pompy i średnia temperatura zewnętrzna (od 01.2026), trendy dla sezonów grzewczych i porównanie przy tej samej temperaturze (efekt obmurowania podłogi). Obliczenia strat ciepła (OZC) są opisane na stronie projektu.\n\n"
         . "Urządzenia (DEVICE) i metryki:\n"
         . "- `dom` – cały dom: `power` [W], `l1` `l2` `l3` [W], `energy_total` [kWh, licznik narastający], `outdoor` [°C].\n"
