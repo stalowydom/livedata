@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.68.0
+Version: 1.69.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.68.0');
+define('SDL_VER', '1.69.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1344,6 +1344,89 @@ function sdl_yt($id, $sec, $label = 'zobacz w filmie') {
     return '<a class="sdl-yt" href="' . esc_url('https://youtu.be/' . $id . '?t=' . (int) $sec) . '" target="_blank" rel="noopener">▶ ' . esc_html($label) . ' (' . $t . ')</a>';
 }
 
+/* ---------- [sdl_prad] – prąd z sieci: pobór z faktur i średnia cena za kWh (dane wpisane ręcznie z faktur i odczytów licznika) ----------
+   Aktualizować co miesiąc po fakturze: dopisać miesiąc do $m (kWh pobrane z sieci wg licznika, średnia cena brutto = faktura ÷ kWh po bilansowaniu).
+   Nie publikujemy kwot z faktur, tylko kWh i średnią cenę. PV 9,7 kWp i magazyn jeszcze nie działają (stan 08.12.2026) – gdy ruszą, dopisać porównanie. */
+add_shortcode('sdl_prad', function () {
+    wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
+    $f = function ($v, $d = 0) { return number_format((float) $v, $d, ',', "\xc2\xa0"); };
+    /* [skrót, nazwa, kWh z sieci, średnia cena zł/kWh brutto] */
+    $m = [
+        ['sty', 'styczeń (od 13.01)', 975, 1.00], ['lut', 'luty', 1281, 1.01], ['mar', 'marzec', 808, 1.03],
+        ['kwi', 'kwiecień', 644, 1.08], ['maj', 'maj', 517, 1.08], ['cze', 'czerwiec', 584, 1.07],
+        ['lip', 'lipiec', 502, 1.08], ['sie', 'sierpień', 566, 1.07], ['wrz', 'wrzesień', 582, 1.07],
+        ['paź', 'październik', 716, 1.03], ['lis', 'listopad', 1045, 1.01],
+    ];
+    /* okresy z faktur: [okres, kWh, opis stanu domu, kolor] */
+    $okresy = [
+        ['04.2023–03.2024', 1900, 'budowa', '#64748b'],
+        ['04–12.2024', 2563, 'ogrzewanie od listopada 2024, ok. 16 °C', '#f59e0b'],
+        ['01–03.2025', 3145, 'ok. 16 °C, bez ciepłej wody, bez mieszkańców', '#f59e0b'],
+        ['04–12.2025', 9003, 'zamieszkanie od kwietnia 2025', '#ef4444'],
+        ['13.01–30.11.2026', 8220, 'pompa ciepła', '#3b82f6'],
+    ];
+    $tot = 0; $maxk = 0; $maxn = '';
+    foreach ($m as $r) { $tot += $r[2]; if ($r[2] > $maxk) { $maxk = $r[2]; $maxn = $r[1]; } }
+    $avg = 1.04;
+    $maxo = max(array_column($okresy, 1));
+    ob_start(); ?>
+<div class="sdl-wrap sdl-bilans sdl-prad">
+  <p class="sdl-bil-lead">Ile energii dom pobiera z sieci i ile kosztuje 1&nbsp;kWh. Dane z faktur i odczytów licznika, nie z szacunków. Fotowoltaika z magazynem energii jeszcze nie działa, więc to <b>całe zużycie domu</b> – punkt odniesienia „przed PV”.</p>
+  <div class="sdl-kpis">
+    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">2026 – pompa ciepła</div><div class="sdl-kpi-val"><?php echo $f($tot); ?> <small>kWh</small></div><div class="sdl-kpi-sub">od 13 stycznia do 30 listopada</div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Średnia cena 2026</div><div class="sdl-kpi-val"><?php echo $f($avg, 2); ?> <small>zł/kWh</small></div><div class="sdl-kpi-sub">brutto, wszystko wliczone</div></div>
+    <div class="sdl-kpi" style="border-top-color:#ef4444"><div class="sdl-kpi-label">Najwięcej w miesiącu</div><div class="sdl-kpi-val"><?php echo $f($maxk); ?> <small>kWh</small></div><div class="sdl-kpi-sub"><?php echo esc_html($maxn); ?> 2026</div></div>
+  </div>
+
+  <h3 class="sdl-bil-h" id="pobor-2026">Pobór z sieci w 2026</h3>
+  <div class="sdl-card">
+    <div class="sdl-legend"><span><b style="color:#3b82f6">▮</b> kWh z sieci (lewa oś)</span><span><b style="color:#f97316">●</b> średnia cena zł/kWh brutto (prawa oś)</span></div>
+    <?php
+    $W = 860; $H = 330; $L = 50; $R = 54; $T = 30; $B = 40; $mx = 1400; $n = count($m); $bw = ($W - $L - $R) / $n;
+    $svg = ''; $pts = ''; $dots = '';
+    foreach ([0, 350, 700, 1050, 1400] as $g) {
+        $y = $H - $B - ($H - $B - $T) * $g / $mx;
+        $svg .= '<line x1="' . $L . '" x2="' . ($W - $R) . '" y1="' . round($y) . '" y2="' . round($y) . '" stroke="#334150"/><text x="' . ($L - 8) . '" y="' . round($y + 4) . '" text-anchor="end" class="sdl-ts">' . $g . '</text>';
+    }
+    foreach ([0.9, 1.0, 1.1] as $v) {
+        $py = $T + ($H - $B - $T) * (1 - ($v - 0.9) / 0.25);
+        $svg .= '<text x="' . ($W - $R + 8) . '" y="' . round($py + 4) . '" class="sdl-ts" style="fill:#f97316">' . number_format($v, 2, ',', '') . '</text>';
+    }
+    foreach ($m as $i => $r) {
+        $x = $L + $i * $bw + $bw * .18; $h = ($H - $B - $T) * $r[2] / $mx; $y = $H - $B - $h; $cx = $x + $bw * .32;
+        $svg .= '<rect x="' . round($x) . '" y="' . round($y) . '" width="' . round($bw * .64) . '" height="' . round($h) . '" rx="4" fill="' . ($r[2] >= 700 ? '#3b82f6' : '#5b8fd6') . '"/>'
+            . '<text x="' . round($cx) . '" y="' . ($H - $B - 10) . '" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' . $r[2] . '</text>'
+            . '<text x="' . round($cx) . '" y="' . ($H - $B + 18) . '" text-anchor="middle" class="sdl-ts">' . esc_html($r[0]) . '</text>';
+        $py = $T + ($H - $B - $T) * (1 - ($r[3] - 0.9) / 0.25);
+        $pts .= round($cx) . ',' . round($py) . ' ';
+        $dots .= '<circle cx="' . round($cx) . '" cy="' . round($py) . '" r="4" fill="#f97316"/>';
+    }
+    ?>
+    <div class="sdl-prad-scroll"><svg viewBox="0 0 <?php echo $W; ?> <?php echo $H; ?>" role="img" aria-label="Wykres słupkowy poboru energii z sieci w kolejnych miesiącach 2026 i linia średniej ceny za kWh, dane w tabeli poniżej"><?php echo $svg; ?><polyline points="<?php echo trim($pts); ?>" fill="none" stroke="#f97316" stroke-width="2.5"/><?php echo $dots; ?></svg></div>
+    <p class="sdl-note">Latem cena za kWh jest wyższa o kilka groszy: stałe opłaty (ok. 42 zł brutto miesięcznie) rozkładają się na mniej kilowatogodzin.</p>
+  </div>
+  <div class="sdl-table-wrap"><table class="sdl-table">
+    <thead><tr><th scope="col">Miesiąc 2026</th><th scope="col">kWh z sieci</th><th scope="col">Średnia cena, zł/kWh brutto</th></tr></thead>
+    <tbody>
+    <?php foreach ($m as $r) : ?><tr><td><?php echo esc_html($r[1]); ?></td><td><b><?php echo $f($r[2]); ?></b></td><td><?php echo $f($r[3], 2); ?></td></tr><?php endforeach; ?>
+    </tbody>
+  </table></div>
+  <p class="sdl-note">Średnia cena = kwota faktury brutto ÷ rozliczone kWh (energia, dystrybucja i opłaty stałe razem).</p>
+
+  <h3 class="sdl-bil-h" id="od-budowy">Od budowy do pompy ciepła</h3>
+  <div class="sdl-card sdl-prad-tl">
+    <?php foreach ($okresy as $o) : ?>
+    <div class="sdl-prad-row"><div class="sdl-prad-n"><?php echo esc_html($o[0]); ?></div><div class="sdl-prad-b"><span style="width:<?php echo round(100 * $o[1] / $maxo); ?>%;background:<?php echo esc_attr($o[3]); ?>"></span></div><div class="sdl-prad-v"><b><?php echo $f($o[1]); ?></b> kWh<small><?php echo esc_html($o[2]); ?></small></div></div>
+    <?php endforeach; ?>
+    <p class="sdl-note">Zimy 2025 i 2026 nie da się porównać wprost: w 2025 dom był niezamieszkany, grzany do ok. 16 °C i bez ciepłej wody, a w 2026 mieszkamy w nim i grzejemy do pełnej temperatury.</p>
+  </div>
+  <div class="sdl-prad-soon"><b>Wkrótce: fotowoltaika 9,7 kWp i magazyn energii 20 kWh</b><br>Gdy instalacja ruszy, dołożymy tu, ile z tego poboru zniknie.</div>
+  <?php echo sdl_sr_block('<p>Pobór energii z sieci (całe zużycie domu, bez fotowoltaiki): od 13.01 do 30.11.2026 ' . $f($tot) . ' kWh, średnia cena ' . $f($avg, 2) . ' zł/kWh brutto. Miesiące 2026 (kWh): ' . esc_html(implode(', ', array_map(function ($r) { return $r[1] . ' ' . $r[2]; }, $m))) . '. Okresy: ' . esc_html(implode('; ', array_map(function ($o) use ($f) { return $o[0] . ' ' . $f($o[1]) . ' kWh (' . $o[2] . ')'; }, $okresy))) . '.</p>'); ?>
+</div>
+<?php
+    return ob_get_clean();
+});
+
 /* ---------- [sdl_grzalki] – rok na grzałkach kontra pompa ciepła (liczby z liczników, pokazywane w filmach) ---------- */
 add_shortcode('sdl_grzalki', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
@@ -2644,6 +2727,7 @@ add_action('init', function () {
         . "- `GET {$api}events?device=heiko_defrost` – zdarzenia odszraniania.\n"
         . "- `GET {$api}defrost_stats` – odszranianie dobami: [data, liczba, minuty, śr. temp. zewn., wilgotność %, godziny pracy sprężarki, czy doba bieżąca].\n"
         . "- Łączność: " . $u('/starlink/') . " – internet satelitarny Starlink (plan W domu – Max od 8.12.2026, wcześniej 200 Mb/s; antena Mini, router Gen3, 2 routery Mini w sieci mesh): łącze na żywo (ping, utracone pakiety, pobór prądu), dostępność i przerwy, zużycie energii anteny, porównanie anten Mini i Standard oraz statystyki przesyłu danych z domu na stronę. Dane: /wp-json/sdl/v1/latest?device=starlink.\n"
+        . "- Prąd z sieci: " . $u('/prad/') . " – pobór energii z sieci (całe zużycie domu, PV jeszcze nie działa): kWh miesięcznie w 2026 i średnia cena za kWh, okresy 2023–2026 z opisem stanu domu. Dane z faktur i odczytów licznika, wpisane ręcznie.\n"
         . "- `GET {$api}seasons` – dobowe zużycie prądu pompy i średnia temperatura zewnętrzna (od 01.2026), trendy dla sezonów grzewczych i porównanie przy tej samej temperaturze (efekt obmurowania podłogi). Obliczenia strat ciepła (OZC) są opisane na stronie projektu.\n\n"
         . "Urządzenia (DEVICE) i metryki:\n"
         . "- `dom` – cały dom: `power` [W], `l1` `l2` `l3` [W], `energy_total` [kWh, licznik narastający], `outdoor` [°C].\n"
