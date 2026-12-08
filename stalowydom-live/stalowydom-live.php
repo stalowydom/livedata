@@ -2192,7 +2192,7 @@ add_shortcode('sdl_noel', function () {
 <p><b>Test 04.12.2026:</b> zadaną obniżyliśmy o 5 K, żeby zasymulować chłodniejszy zbiornik. Moc spadła o 8–9 %, ale sprężarka nie zeszła z ok. 52–55 Hz, a energia na cykl się nie zmieniła. Bez ciepłomierza nie potwierdzimy zysku z COP – dlatego ciepłomierz jest częścią planu.</p>
 
 <h3 class="sdl-bil-h" id="co-dalej">6. Co dalej</h3>
-<ol><li>Kalibracja czujników w zbiorniku.</li><li>Wymiennik płytowy dla domu (ok. 150 kW katalogowo, przyłącza 1" – zapas, by strata była poniżej 1 K).</li><li>Ciepłomierz na obiegu ogrzewania i CWU.</li><li>Po ociepleniu garażu: osobny bufor 1000 l (ok. 2028).</li></ol>
+<ol><li>Kalibracja czujników w całej instalacji (zbiornik, pompa, zawór, pokoje).</li><li>Wymiennik płytowy dla domu (ok. 150 kW katalogowo, przyłącza 1" – zapas, by strata była poniżej 1 K).</li><li>Ciepłomierz na obiegu ogrzewania i CWU.</li><li>Po ociepleniu garażu: osobny bufor 1000 l (ok. 2028).</li></ol>
 <div class="sdl-card" style="border:2px dashed #4b5563;text-align:center"><b>Dane z automatyki zbiornika</b><br>Gdy dołożymy ciepłomierz, pokażemy tu ciepło dostarczone do domu i CWU miesiąc po miesiącu.</div>
 
   <?php echo sdl_sr_block('<p>Zbiornik NOEL 700/2W/40: 625 l netto, 0,73 kWh/K, higieniczny (woda użytkowa płynie przez wężownicę), wężownica CO 65–85 cm zasila maty kapilarne, wężownica CWU u góry. Temperatury teraz: góra ' . sdl_num(sdl_now_latest('heiko')['values']['noel_top'] ?? null) . ' °C, środek ' . sdl_num(sdl_now_latest('heiko')['values']['noel_mid'] ?? null) . ' °C, dół ' . sdl_num(sdl_now_latest('heiko')['values']['noel_bot'] ?? null) . ' °C. Strata temperatury na wężownicy: CO ok. 4 K, CWU ok. 3 K.</p>'); ?>
