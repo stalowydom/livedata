@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.67.2
+Version: 1.68.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.67.2');
+define('SDL_VER', '1.68.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1198,7 +1198,7 @@ add_shortcode('sdl_starlink', function () {
 <div class="sdl-wrap sdl-bilans sdl-starlink">
   <h3 class="sdl-bil-h">Dlaczego internet z kosmosu</h3>
   <p>Zasięg komórkowy na naszej działce jest beznadziejny. Od najbliższych nadajników skutecznie odcinają nas dwie ściany lasu, a jedyny maszt z dobrą, niczym nieprzesłoniętą widocznością stoi ok. 12 km dalej w linii prostej.</p>
-  <p>Do tego sam dom działa jak klatka Faradaya – cztery stalowe kontenery tłumią sygnał komórkowy prawie do zera. Ratuje nas stabilne i szybkie Wi-Fi z satelity: dziś ok. <b>200 Mbit/s</b>. Rozmowy telefoniczne idą przez internet (VoIP i połączenia przez Wi-Fi – Wi-Fi Calling), więc w domu dzwonimy normalnie, mimo że telefon „nie widzi” sieci.</p>
+  <p>Do tego sam dom działa jak klatka Faradaya – cztery stalowe kontenery tłumią sygnał komórkowy prawie do zera. Ratuje nas stabilne i szybkie Wi-Fi z satelity: na planie 200 Mb/s ok. <b>200 Mbit/s</b>, na planie Max więcej (zob. <a href="#abonament">abonament</a>). Rozmowy telefoniczne idą przez internet (VoIP i połączenia przez Wi-Fi – Wi-Fi Calling), więc w domu dzwonimy normalnie, mimo że telefon „nie widzi” sieci.</p>
 
   <h3 class="sdl-bil-h">Sprzęt</h3>
   <div class="sdl-kpis sdl-starlink-hw">
@@ -1253,6 +1253,26 @@ add_shortcode('sdl_starlink', function () {
     <div class="sdl-kpi" style="border-top-color:#eab308"><div class="sdl-kpi-label">Na miesiąc</div><div class="sdl-kpi-val"><?php echo sdl_num($kwh_m, 0); ?> <small>kWh</small></div><div class="sdl-kpi-sub">ok. <?php echo sdl_num($kwh_m !== null ? $kwh_m * $price : null, 0); ?> zł przy <?php echo sdl_num($price, 2); ?> zł/kWh</div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Udział w zużyciu domu</div><div class="sdl-kpi-val"><?php echo sdl_num($D['share'], 1); ?> <small>%</small></div><div class="sdl-kpi-sub">licznik całego domu, ten sam okres</div></div>
     <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Za 1 GB danych</div><div class="sdl-kpi-val"><?php echo sdl_num($a7['wh_gb'], 1); ?> <small>Wh</small></div><div class="sdl-kpi-sub">prąd anteny / pobrane i wysłane dane (<?php echo sdl_num($a7['gb'], 0); ?> GB)</div></div>
+  </div>
+
+  <h3 class="sdl-bil-h" id="abonament">Abonament: plan 200 Mb/s i test planu Max</h3>
+  <p>Do 8 grudnia 2026 korzystaliśmy z planu <b>W domu – 200 Mb/s</b> (190 zł/mies.). Prędkość pobierania jest w nim ograniczona do 200 Mbit/s – i dokładnie tyle widzieliśmy.</p>
+  <ul class="sdl-sl-list">
+    <li><b>Pierwszy rok – promocja.</b> Do wyboru były plany „W domu priorytetowy” i „W domu Lite”. Antena i router bez opłat przysługiwały tylko do planu priorytetowego, więc wzięliśmy go – za 215 zł/mies. na rok.</li>
+    <li><b>Nowe plany.</b> Tuż przed końcem tego roku Starlink wprowadził plany 100 Mb/s, 200 Mb/s i Max, a nas przełączył na 200 Mb/s.</li>
+    <li><b>Próba planu Max.</b> Antena Mini dawała zwykle 240–270 Mbit/s, a Max kosztuje 265 zł zamiast 190 zł. Łącze ma większy potencjał (Starlink podaje dla Maxa ponad 400 Mbit/s), ale mała antena go nie wykorzysta. Płacić za Maxa, nie mając Maxa? Jak przystało na poznaniaka – bez sensu. Dlatego zamówiliśmy na testy antenę Standard.</li>
+  </ul>
+  <p><b>Od 8 grudnia 2026 mamy plan Max</b> – żeby porównanie było pełne, obie anteny pracują na tym samym planie: najpierw Mini, potem Standard. Wyniki trafiają do tabeli „Mini kontra Standard” niżej.</p>
+  <div class="sdl-card">
+    <div class="sdl-table-wrap"><table class="sdl-table sdl-sl-plans">
+      <thead><tr><th scope="col">Plan</th><th scope="col">Prędkość pobierania</th><th scope="col">Cena regularna</th><th scope="col">Co wyciąga antena Mini</th></tr></thead>
+      <tbody>
+        <tr><td data-label="Plan">W domu – 100 Mb/s</td><td data-label="Prędkość pobierania">do 100 Mbit/s</td><td data-label="Cena regularna">135 zł/mies.</td><td data-label="Co wyciąga antena Mini">pełne 100 Mbit/s</td></tr>
+        <tr><td data-label="Plan">W domu – 200 Mb/s</td><td data-label="Prędkość pobierania">do 200 Mbit/s</td><td data-label="Cena regularna">190 zł/mies.</td><td data-label="Co wyciąga antena Mini">pełne 200 Mbit/s (nasz plan do 8.12)</td></tr>
+        <tr><td data-label="Plan">W domu – Max</td><td data-label="Prędkość pobierania">ponad 400 Mbit/s, najwyższy priorytet w sieci</td><td data-label="Cena regularna">265 zł/mies.</td><td data-label="Co wyciąga antena Mini">zwykle 240–270 Mbit/s</td></tr>
+      </tbody>
+    </table></div>
+    <p class="sdl-note">Ceny regularne planów domowych w Polsce (grudzień 2026), bez promocji dla nowych klientów. Prędkości wg Starlinka to wartości maksymalne, niegwarantowane – w godzinach szczytu bywają niższe.</p>
   </div>
 
   <h3 class="sdl-bil-h" id="mini-kontra-standard">Mini kontra Standard</h3>
@@ -2623,7 +2643,7 @@ add_action('init', function () {
         . "- `GET {$api}series?device=heiko&range=24h|7d|30d&metrics=power,noel_top` – przebieg w czasie.\n"
         . "- `GET {$api}events?device=heiko_defrost` – zdarzenia odszraniania.\n"
         . "- `GET {$api}defrost_stats` – odszranianie dobami: [data, liczba, minuty, śr. temp. zewn., wilgotność %, godziny pracy sprężarki, czy doba bieżąca].\n"
-        . "- Łączność: " . $u('/starlink/') . " – internet satelitarny Starlink (antena Mini, router Gen3, 2 routery Mini w sieci mesh): łącze na żywo (ping, utracone pakiety, pobór prądu), dostępność i przerwy, zużycie energii anteny, porównanie anten Mini i Standard oraz statystyki przesyłu danych z domu na stronę. Dane: /wp-json/sdl/v1/latest?device=starlink.\n"
+        . "- Łączność: " . $u('/starlink/') . " – internet satelitarny Starlink (plan W domu – Max od 8.12.2026, wcześniej 200 Mb/s; antena Mini, router Gen3, 2 routery Mini w sieci mesh): łącze na żywo (ping, utracone pakiety, pobór prądu), dostępność i przerwy, zużycie energii anteny, porównanie anten Mini i Standard oraz statystyki przesyłu danych z domu na stronę. Dane: /wp-json/sdl/v1/latest?device=starlink.\n"
         . "- `GET {$api}seasons` – dobowe zużycie prądu pompy i średnia temperatura zewnętrzna (od 01.2026), trendy dla sezonów grzewczych i porównanie przy tej samej temperaturze (efekt obmurowania podłogi). Obliczenia strat ciepła (OZC) są opisane na stronie projektu.\n\n"
         . "Urządzenia (DEVICE) i metryki:\n"
         . "- `dom` – cały dom: `power` [W], `l1` `l2` `l3` [W], `energy_total` [kWh, licznik narastający], `outdoor` [°C].\n"
