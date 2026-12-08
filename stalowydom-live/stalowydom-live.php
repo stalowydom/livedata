@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.70.3
+Version: 1.70.4
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.70.3');
+define('SDL_VER', '1.70.4');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1420,6 +1420,9 @@ add_shortcode('sdl_prad', function () {
     <div class="sdl-prad-row"><div class="sdl-prad-n"><?php echo esc_html($o[0]); ?><small><?php echo (int) $o[2]; ?> dób</small></div><div class="sdl-prad-b"><span style="width:<?php echo round(100 * $o[1] / $maxo); ?>%;background:<?php echo esc_attr($o[4]); ?>"></span></div><div class="sdl-prad-v"><b><?php echo $f($o[1]); ?></b> kWh · <?php echo $f($o[1] / $o[2], 1); ?> kWh na dobę<small><?php echo esc_html($o[3]); ?></small></div></div>
     <?php endforeach; ?>
     <p class="sdl-note"><b>Czego z tego nie wolno wyciągać:</b> okresów nie da się porównać wprost. Mają różną długość i inną porę roku, a instalacja była w tym czasie uruchamiana i zmieniana: najpierw grzałki, od końca 2025 roku pompa ciepła. Uczciwe porównanie miesiąc do miesiąca pokażemy, gdy będziemy mieć miesięczne odczyty z 2025 roku.</p>
+    <h4 class="sdl-subh" id="zima-2025-26">Jaka to była zima</h4>
+    <p>Styczeń i luty 2026 były wyraźnie chłodniejsze od normy, a grudzień 2025 bardzo ciepły. Według IMGW w Poznaniu styczeń miał średnią −2,9&nbsp;°C (o 2,5&nbsp;°C poniżej normy 1991–2020) i minimum −14,1&nbsp;°C, a luty średnią −0,6&nbsp;°C (o 1,1&nbsp;°C poniżej normy) i minimum −13,8&nbsp;°C. Nasz czujnik na polu pokazał w lutym średnią −1,1&nbsp;°C i minimum −14,1&nbsp;°C (3 lutego), czyli zgadza się z IMGW co do minimum i jest o pół stopnia chłodniejszy w średniej. Od 20 stycznia do 28 lutego naliczył 14 dni mroźnych (cała doba poniżej 0&nbsp;°C), w tym 8 pod rząd od 29 stycznia do 5 lutego, oraz 5 dób z minimum poniżej −10&nbsp;°C. Najzimniejsza doba, 2 lutego, miała średnio −11,2&nbsp;°C. To była mroźna, ale nie rekordowa zima: według IMGW styczeń 2026 nie dorównał styczniom 2010, 2006, 1987 i 1963, a luty lutym 2012, 2018 i 2003.</p>
+    <p class="sdl-note">Źródła: IMGW, Biuletyn PSHM styczeń i luty 2026 (tabela dla stacji Poznań); IMGW, „Obserwator IMGW” (podsumowanie zimy 2025/26); czujnik na polu w Home Assistant (dane od 19.01.2026, więc grudzień i początek stycznia opieramy tylko na IMGW).</p>
   </div>
   <div class="sdl-prad-soon"><b>Wkrótce: fotowoltaika 9,7 kWp i magazyn energii 20 kWh</b><br>Gdy instalacja ruszy, dołożymy tu, ile z tego poboru zniknie.</div>
   <?php echo sdl_sr_block('<p>Pobór energii z sieci (prawie całe zużycie domu, bez dużej fotowoltaiki): od 1.01 do 30.11.2026 ' . $f($tot) . ' kWh, średnia cena od 13.01 ' . $f($avg, 2) . ' zł/kWh brutto. Miesiące 2026 (kWh): ' . esc_html(implode(', ', array_map(function ($r) { return $r[1] . ' ' . $r[2]; }, $m))) . '. Okresy: ' . esc_html(implode('; ', array_map(function ($o) use ($f) { return $o[0] . ' ' . $f($o[1]) . ' kWh, ' . $f($o[1] / $o[2], 1) . ' kWh na dobę (' . $o[3] . ')'; }, $okresy))) . '.</p>'); ?>
