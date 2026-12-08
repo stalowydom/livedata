@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.70.1
+Version: 1.70.2
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.70.1');
+define('SDL_VER', '1.70.2');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1357,15 +1357,11 @@ add_shortcode('sdl_prad', function () {
         ['lip', 'lipiec', 502, 1.08], ['sie', 'sierpień', 566, 1.07], ['wrz', 'wrzesień', 582, 1.07],
         ['paź', 'październik', 716, 1.03], ['lis', 'listopad', 1045, 1.01],
     ];
-    /* okresy z faktur: [okres, kWh, opis stanu domu, kolor] */
     /* okresy z faktur: [okres, kWh, dni, opis, kolor] – kWh = różnica odczytów licznika (pobór z sieci) */
     $okresy = [
-        ['04.2023–03.2024', 1900, 366, 'budowa: dom bez ogrzewania, prąd na budowę', '#64748b'],
-        ['04–12.2024', 2563, 275, 'ogrzewanie włączone w listopadzie 2024, ok. 16 °C, nikt nie mieszka', '#f59e0b'],
-        ['01–03.2025', 3145, 90, 'pierwsza zima: ogrzewanie grzałkami do ok. 16 °C, bez ciepłej wody, bez mieszkańców', '#f59e0b'],
-        ['04–12.2025', 9003, 275, 'zamieszkanie od kwietnia 2025, ciepła woda, grzanie grzałkami do 25.12.2025, od 25.12 pompa ciepła', '#ef4444'],
-        ['01–12.01.2026', 607, 12, 'pompa ciepła (uruchomiona 25.12.2025), jeszcze stara umowa (taryfa C11)', '#3b82f6'],
-        ['13.01–30.11.2026', 8220, 322, 'pompa ciepła, nowa taryfa (G11)', '#3b82f6'],
+        ['04.2023–12.2024', 4463, 641, 'budowa i rozruch instalacji', '#64748b'],
+        ['01–12.2025', 12148, 365, 'grzałki w zbiorniku, od 25.12.2025 pompa ciepła', '#ef4444'],
+        ['01.01–30.11.2026', 8827, 334, 'pompa ciepła (od 13.01 nowa taryfa G11)', '#3b82f6'],
     ];
     $tot = 0; $maxk = 0; $maxn = '';
     foreach ($m as $r) { $tot += $r[2]; if ($r[2] > $maxk) { $maxk = $r[2]; $maxn = $r[1]; } }
@@ -1417,13 +1413,13 @@ add_shortcode('sdl_prad', function () {
 
   <h3 class="sdl-bil-h" id="od-budowy">Od budowy do pompy ciepła</h3>
   <p>Poniżej cała historia poboru z sieci od początku, z licznika ENEA. Wszystkie liczby to <b>energia pobrana z sieci</b> w danym okresie (różnica odczytów licznika). Dużej fotowoltaiki jeszcze nie mamy (jest tylko mała instalacja 0,32 kW), więc to jest prawie całe zużycie domu: ogrzewanie, ciepła woda, rekuperator, kuchnia, serwer i wszystko inne.</p>
-  <p><b>Skąd takie okresy, a nie miesiące?</b> Do końca 2025 roku faktury rozliczały nas w dłuższych okresach (rok, potem kilka miesięcy), a odczyty licznika są w nich tylko co kilka miesięcy. Miesięczne wartości mamy dopiero od 13 stycznia 2026, kiedy przeszliśmy na rozliczenie miesięczne i nową taryfę. Dlatego do porównań używamy <b>kWh na dobę</b>: okres 3-miesięczny można wtedy uczciwie zestawić z 11-miesięcznym.</p>
-  <p><b>Jak to czytać:</b> pasek pokazuje sumę kWh w okresie (najdłuższy pasek = największy pobór), a pod nią średnie zużycie na dobę. Kolor mówi o stanie domu: szary to budowa, pomarańczowy to dom pusty i lekko ogrzewany, czerwony to dom zamieszkany z ogrzewaniem grzałkami, niebieski to pompa ciepła (uruchomiona 25 grudnia 2025). W okresie kwiecień–grudzień 2025 siedem ostatnich dni to już pompa.</p>
+  <p><b>Skąd takie okresy, a nie miesiące?</b> Do końca 2025 roku faktury rozliczały nas w dłuższych okresach (rok, potem kilka miesięcy), a odczyty licznika są w nich tylko co kilka miesięcy. Miesięczne wartości mamy dopiero od 13 stycznia 2026, kiedy przeszliśmy na rozliczenie miesięczne i nową taryfę. Dlatego do porównań używamy <b>kWh na dobę</b>: okresy o różnej długości można wtedy zestawić.</p>
+  <p><b>Jak to czytać:</b> pasek pokazuje sumę kWh w okresie (najdłuższy pasek = największy pobór), a pod nią średnie zużycie na dobę. Kolor mówi o źródle ciepła: szary to budowa i rozruch instalacji, czerwony to ogrzewanie grzałkami (pompa ciepła dopiero od 25 grudnia 2025, więc w 2025 roku to ostatnie siedem dni), niebieski to pompa ciepła.</p>
   <div class="sdl-card sdl-prad-tl">
     <?php foreach ($okresy as $o) : ?>
     <div class="sdl-prad-row"><div class="sdl-prad-n"><?php echo esc_html($o[0]); ?><small><?php echo (int) $o[2]; ?> dób</small></div><div class="sdl-prad-b"><span style="width:<?php echo round(100 * $o[1] / $maxo); ?>%;background:<?php echo esc_attr($o[4]); ?>"></span></div><div class="sdl-prad-v"><b><?php echo $f($o[1]); ?></b> kWh · <?php echo $f($o[1] / $o[2], 1); ?> kWh na dobę<small><?php echo esc_html($o[3]); ?></small></div></div>
     <?php endforeach; ?>
-    <p class="sdl-note"><b>Czego z tego nie wolno wyciągać:</b> zim 2025 i 2026 nie da się porównać wprost. W pierwszym kwartale 2025 dom był niezamieszkany, grzany do ok. 16 °C i bez ciepłej wody (35 kWh na dobę), a w 2026 mieszkamy w nim i grzejemy do pełnej temperatury. Średnia doba w okresie kwiecień–grudzień 2025 (33 kWh) zawiera lato bez ogrzewania, więc też nie jest porównywalna z całym rokiem 2026. Uczciwe porównanie „grzałki kontra pompa ciepła” zrobimy, gdy będziemy mieć miesięczne odczyty z 2025 roku.</p>
+    <p class="sdl-note"><b>Czego z tego nie wolno wyciągać:</b> okresów nie da się porównać wprost. Mają różną długość i inną porę roku, a instalacja była w tym czasie uruchamiana i zmieniana: najpierw grzałki, od końca 2025 roku pompa ciepła. Uczciwe porównanie miesiąc do miesiąca pokażemy, gdy będziemy mieć miesięczne odczyty z 2025 roku.</p>
   </div>
   <div class="sdl-prad-soon"><b>Wkrótce: fotowoltaika 9,7 kWp i magazyn energii 20 kWh</b><br>Gdy instalacja ruszy, dołożymy tu, ile z tego poboru zniknie.</div>
   <?php echo sdl_sr_block('<p>Pobór energii z sieci (prawie całe zużycie domu, bez dużej fotowoltaiki): od 1.01 do 30.11.2026 ' . $f($tot) . ' kWh, średnia cena od 13.01 ' . $f($avg, 2) . ' zł/kWh brutto. Miesiące 2026 (kWh): ' . esc_html(implode(', ', array_map(function ($r) { return $r[1] . ' ' . $r[2]; }, $m))) . '. Okresy: ' . esc_html(implode('; ', array_map(function ($o) use ($f) { return $o[0] . ' ' . $f($o[1]) . ' kWh, ' . $f($o[1] / $o[2], 1) . ' kWh na dobę (' . $o[3] . ')'; }, $okresy))) . '.</p>'); ?>
