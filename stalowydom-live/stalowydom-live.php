@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.72.0
+Version: 1.72.1
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.72.0');
+define('SDL_VER', '1.72.1');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -3123,10 +3123,27 @@ function sdl_ga_report($q) {
     $d = $res->get_data();
     return is_array($d) ? $d : (is_object($d) ? json_decode(wp_json_encode($d), true) : null);
 }
+/* Site Kit ustala użytkownika raz, na starcie żądania (User_Options z get_current_user_id() w haku init). Przy zapytaniu bez sesji (HA) to użytkownik 0, więc samo wp_set_current_user() nie wystarcza – przełączamy też User_Options Site Kit (obiekt dostępny tylko w domknięciu haka wp_login). Wnętrze cudzej wtyczki: przy zmianie w Site Kit funkcja zwróci null i wrócimy do dawnego zachowania. */
+function sdl_sitekit_user_options() {
+    global $wp_filter;
+    try {
+        if (empty($wp_filter['wp_login']->callbacks[-999])) return null;
+        foreach ($wp_filter['wp_login']->callbacks[-999] as $cb) {
+            if (!($cb['function'] instanceof Closure)) continue;
+            $vars = (new ReflectionFunction($cb['function']))->getStaticVariables();
+            $o = $vars['user_options'] ?? null;
+            if (is_object($o) && method_exists($o, 'switch_user')) return $o;
+        }
+    } catch (Throwable $e) {}
+    return null;
+}
 function sdl_ga_run($owner) {
     $GLOBALS['sdl_ga_err'] = '';
     $prev = get_current_user_id();
     wp_set_current_user($owner);
+    $sk = sdl_sitekit_user_options();
+    $sk_restore = null;
+    try { $sk_restore = $sk ? $sk->switch_user($owner) : null; } catch (Throwable $e) {}
     $tz = sdl_tz();
     $day = function ($n) use ($tz) { return (new DateTime('now', $tz))->modify("-$n day")->format('Y-m-d'); };
     $met = ['metrics' => [['name' => 'totalUsers'], ['name' => 'sessions'], ['name' => 'screenPageViews']]];
@@ -3144,6 +3161,7 @@ function sdl_ga_run($owner) {
             'orderby' => [['metric' => ['metricName' => 'sessions'], 'desc' => true]], 'limit' => 6]);
         foreach (($sr['rows'] ?? []) as $row) $out['sources'][] = [$row['dimensionValues'][0]['value'], (int) $row['metricValues'][0]['value']];
     }
+    if (is_callable($sk_restore)) { try { $sk_restore(); } catch (Throwable $e) {} }
     wp_set_current_user($prev);
     $out['updated'] = time();
     return $out;
