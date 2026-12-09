@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.70.4
+Version: 1.71.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.70.4');
+define('SDL_VER', '1.71.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1424,6 +1424,46 @@ add_shortcode('sdl_prad', function () {
     <p>Styczeń i luty 2026 były wyraźnie chłodniejsze od normy, a grudzień 2025 bardzo ciepły. Według IMGW w Poznaniu styczeń miał średnią −2,9&nbsp;°C (o 2,5&nbsp;°C poniżej normy 1991–2020) i minimum −14,1&nbsp;°C, a luty średnią −0,6&nbsp;°C (o 1,1&nbsp;°C poniżej normy) i minimum −13,8&nbsp;°C. Nasz czujnik na polu pokazał w lutym średnią −1,1&nbsp;°C i minimum −14,1&nbsp;°C (3 lutego), czyli zgadza się z IMGW co do minimum i jest o pół stopnia chłodniejszy w średniej. Od 20 stycznia do 28 lutego naliczył 14 dni mroźnych (cała doba poniżej 0&nbsp;°C), w tym 8 pod rząd od 29 stycznia do 5 lutego, oraz 5 dób z minimum poniżej −10&nbsp;°C. Najzimniejsza doba, 2 lutego, miała średnio −11,2&nbsp;°C. To była mroźna, ale nie rekordowa zima: według IMGW styczeń 2026 nie dorównał styczniom 2010, 2006, 1987 i 1963, a luty lutym 2012, 2018 i 2003.</p>
     <p class="sdl-note">Źródła: IMGW, Biuletyn PSHM styczeń i luty 2026 (tabela dla stacji Poznań); IMGW, „Obserwator IMGW” (podsumowanie zimy 2025/26); czujnik na polu w Home Assistant (dane od 19.01.2026, więc grudzień i początek stycznia opieramy tylko na IMGW).</p>
   </div>
+  <h3 class="sdl-bil-h" id="gdzie-idzie-prad">Gdzie idzie prąd</h3>
+  <?php
+  /* 2026: pobór z sieci (faktury ENEA, styczeń cały) i pompa ciepła (licznik pompy), kWh; reszta = pobór − pompa. Aktualizować co miesiąc. */
+  $gm = [['sty', 'styczeń', 1582, 1059], ['lut', 'luty', 1281, 804], ['mar', 'marzec', 808, 449], ['kwi', 'kwiecień', 644, 316],
+         ['maj', 'maj', 517, 146], ['cze', 'czerwiec', 584, 184], ['lip', 'lipiec', 502, 80], ['sie', 'sierpień', 566, 81],
+         ['wrz', 'wrzesień', 582, 114], ['paź', 'październik', 716, 205], ['lis', 'listopad', 1045, 542]];
+  $gs = 0; $gp = 0;
+  foreach ($gm as $r) { $gs += $r[2]; $gp += $r[3]; }
+  $gr = $gs - $gp; $gpd = $gr / 334;
+  $W2 = 860; $H2 = 330; $L2 = 50; $R2 = 20; $T2 = 34; $B2 = 40; $mx2 = 1600; $bw2 = ($W2 - $L2 - $R2) / count($gm);
+  $svg2 = '';
+  foreach ([0, 400, 800, 1200, 1600] as $g) {
+      $y = $H2 - $B2 - ($H2 - $B2 - $T2) * $g / $mx2;
+      $svg2 .= '<line x1="' . $L2 . '" x2="' . ($W2 - $R2) . '" y1="' . round($y) . '" y2="' . round($y) . '" stroke="#334150"/><text x="' . ($L2 - 8) . '" y="' . round($y + 4) . '" text-anchor="end" class="sdl-ts">' . $g . '</text>';
+  }
+  foreach ($gm as $i => $r) {
+      $x = $L2 + $i * $bw2 + $bw2 * .18; $w = $bw2 * .64; $ph = ($H2 - $B2 - $T2) * $r[3] / $mx2; $rh = ($H2 - $B2 - $T2) * ($r[2] - $r[3]) / $mx2;
+      $y0 = $H2 - $B2; $cx = $x + $w / 2;
+      $svg2 .= '<rect x="' . round($x) . '" y="' . round($y0 - $ph) . '" width="' . round($w) . '" height="' . round($ph) . '" fill="#3b82f6"/>'
+          . '<rect x="' . round($x) . '" y="' . round($y0 - $ph - $rh) . '" width="' . round($w) . '" height="' . round($rh) . '" rx="3" fill="#64748b"/>'
+          . '<text x="' . round($cx) . '" y="' . round($y0 - $ph - $rh - 8) . '" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' . round(100 * $r[3] / $r[2]) . '%</text>'
+          . '<text x="' . round($cx) . '" y="' . ($H2 - $B2 + 18) . '" text-anchor="middle" class="sdl-ts">' . esc_html($r[0]) . '</text>';
+  }
+  ?>
+  <p>W 2026 roku pompa ciepła (ogrzewanie i ciepła woda) zużyła <b><?php echo $f($gp); ?> kWh, czyli <?php echo round(100 * $gp / $gs); ?>%</b> poboru z sieci. Pozostałe <b><?php echo $f($gr); ?> kWh (<?php echo round(100 * $gr / $gs); ?>%)</b> poszło na resztę domu i to jest wartość prawie stała: około <?php echo $f($gpd, 1); ?> kWh na dobę przez cały rok, także latem, gdy pompa prawie stoi. W lipcu i sierpniu pompa to 14–16% poboru, a zimą jej udział rośnie do 56–67%.</p>
+  <div class="sdl-card">
+    <div class="sdl-legend"><span><b style="color:#3b82f6">▮</b> pompa ciepła</span><span><b style="color:#64748b">▮</b> reszta domu</span><span>liczba nad słupkiem = udział pompy</span></div>
+    <div class="sdl-prad-scroll"><svg viewBox="0 0 <?php echo $W2; ?> <?php echo $H2; ?>" role="img" aria-label="Wykres słupkowy skumulowany: pobór z sieci w 2026 podzielony na pompę ciepła i resztę domu, dane w tabeli poniżej"><?php echo $svg2; ?></svg></div>
+  </div>
+  <div class="sdl-table-wrap"><table class="sdl-table">
+    <thead><tr><th scope="col">Miesiąc 2026</th><th scope="col">Z sieci, kWh</th><th scope="col">Pompa ciepła, kWh</th><th scope="col">Udział pompy</th><th scope="col">Reszta domu, kWh</th></tr></thead>
+    <tbody>
+    <?php foreach ($gm as $r) : ?><tr><td><?php echo esc_html($r[1]); ?></td><td><?php echo $f($r[2]); ?></td><td><?php echo $f($r[3]); ?></td><td><?php echo round(100 * $r[3] / $r[2]); ?>%</td><td><?php echo $f($r[2] - $r[3]); ?></td></tr><?php endforeach; ?>
+    <tr><td><b>razem</b></td><td><b><?php echo $f($gs); ?></b></td><td><b><?php echo $f($gp); ?></b></td><td><b><?php echo round(100 * $gp / $gs); ?>%</b></td><td><b><?php echo $f($gr); ?></b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="sdl-note">Pobór z sieci z faktur (styczeń cały, razem z 1–12.01), pompa z licznika pompy ciepła, reszta domu to różnica.</p>
+  <p><b>Co jest w tej reszcie.</b> Z pomiarów w Home Assistant wiemy, że rekuperator bierze ok. 1,6 kWh na dobę, serwer domowy pracujący całą dobę ok. 2 kWh na dobę (ok. 85–90 W), a Starlink ok. 0,4 kWh na dobę (ok. 17 W, pomiar mamy od grudnia). Do tego komputery, drukarka 3D i gniazdka z pomiarem: razem poza pompą latem ok. 6 kWh na dobę zmierzonych. Pozostałe ok. 8–9 kWh na dobę to odbiorniki bez pomiaru: kuchnia, pralka, zmywarka, czajnik, ładowarki i oświetlenie. Światła jeszcze nie mierzymy: w domu jest ok. 25 żarówek i lamp, a docelowo ma ich być ok. 40, więc to zużycie będzie rosło.</p>
+  <p><b>Co z tego wynika, a co nie.</b> Duża część rachunku nie ma związku z ogrzewaniem, więc samo porównanie sum rocznych z okresem na grzałkach nie mówi, czy pompa się opłaca. Do tego trzeba porównać same kWh ogrzewania przy podobnej pogodzie, i to właśnie robimy na stronie pompy ciepła (kWh na stopień i COP). Zanim to się uda, nie twierdzimy ani że pompa się opłaca, ani że nie: pokazujemy dane takie, jakie są.</p>
+
   <div class="sdl-prad-soon"><b>Wkrótce: fotowoltaika 9,7 kWp i magazyn energii 20 kWh</b><br>Gdy instalacja ruszy, dołożymy tu, ile z tego poboru zniknie.</div>
   <?php echo sdl_sr_block('<p>Pobór energii z sieci (prawie całe zużycie domu, bez dużej fotowoltaiki): od 1.01 do 30.11.2026 ' . $f($tot) . ' kWh, średnia cena od 13.01 ' . $f($avg, 2) . ' zł/kWh brutto. Miesiące 2026 (kWh): ' . esc_html(implode(', ', array_map(function ($r) { return $r[1] . ' ' . $r[2]; }, $m))) . '. Okresy: ' . esc_html(implode('; ', array_map(function ($o) use ($f) { return $o[0] . ' ' . $f($o[1]) . ' kWh, ' . $f($o[1] / $o[2], 1) . ' kWh na dobę (' . $o[3] . ')'; }, $okresy))) . '.</p>'); ?>
 </div>
