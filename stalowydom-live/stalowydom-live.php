@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.71.0
+Version: 1.71.1
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.71.0');
+define('SDL_VER', '1.71.1');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -3113,13 +3113,8 @@ function sdl_ga_report($q) {
     $d = $res->get_data();
     return is_array($d) ? $d : (is_object($d) ? json_decode(wp_json_encode($d), true) : null);
 }
-function sdl_ga_stats() {
-    $c = get_transient('sdl_ga2');
-    if ($c !== false) { if (!get_option('sdl_ga_last')) update_option('sdl_ga_last', $c, false); return $c; }
-    $st = get_option('googlesitekit_analytics-4_settings');
-    $owner = is_array($st) && !empty($st['ownerID']) ? (int) $st['ownerID'] : 0;
-    if (!$owner) { $a = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']); $owner = $a ? (int) $a[0] : 0; }
-    if (!$owner) return new WP_Error('sdl_ga', 'brak właściciela Site Kit', ['status' => 500]);
+function sdl_ga_run($owner) {
+    $GLOBALS['sdl_ga_err'] = '';
     $prev = get_current_user_id();
     wp_set_current_user($owner);
     $tz = sdl_tz();
@@ -3131,19 +3126,40 @@ function sdl_ga_stats() {
         return $v ? ['users' => (int) $v[0]['value'], 'sessions' => (int) $v[1]['value'], 'views' => (int) $v[2]['value']] : ['users' => 0, 'sessions' => 0, 'views' => 0];
     };
     $out = ['today' => $tot($day(0), $day(0)), 'yesterday' => $tot($day(1), $day(1)), 'd7' => $tot($day(7), $day(1)), 'd28' => $tot($day(28), $day(1)), 'pages' => [], 'sources' => []];
-    $pg = sdl_ga_report(['startDate' => $day(7), 'endDate' => $day(1), 'dimensions' => [['name' => 'pagePath']], 'metrics' => [['name' => 'screenPageViews']],
-        'orderby' => [['metric' => ['metricName' => 'screenPageViews'], 'desc' => true]], 'limit' => 5]);
-    foreach (($pg['rows'] ?? []) as $row) $out['pages'][] = [$row['dimensionValues'][0]['value'], (int) $row['metricValues'][0]['value']];
-    $sr = sdl_ga_report(['startDate' => $day(28), 'endDate' => $day(1), 'dimensions' => [['name' => 'sessionDefaultChannelGroup']], 'metrics' => [['name' => 'sessions']],
-        'orderby' => [['metric' => ['metricName' => 'sessions'], 'desc' => true]], 'limit' => 6]);
-    foreach (($sr['rows'] ?? []) as $row) $out['sources'][] = [$row['dimensionValues'][0]['value'], (int) $row['metricValues'][0]['value']];
+    if (empty($GLOBALS['sdl_ga_err'])) {
+        $pg = sdl_ga_report(['startDate' => $day(7), 'endDate' => $day(1), 'dimensions' => [['name' => 'pagePath']], 'metrics' => [['name' => 'screenPageViews']],
+            'orderby' => [['metric' => ['metricName' => 'screenPageViews'], 'desc' => true]], 'limit' => 5]);
+        foreach (($pg['rows'] ?? []) as $row) $out['pages'][] = [$row['dimensionValues'][0]['value'], (int) $row['metricValues'][0]['value']];
+        $sr = sdl_ga_report(['startDate' => $day(28), 'endDate' => $day(1), 'dimensions' => [['name' => 'sessionDefaultChannelGroup']], 'metrics' => [['name' => 'sessions']],
+            'orderby' => [['metric' => ['metricName' => 'sessions'], 'desc' => true]], 'limit' => 6]);
+        foreach (($sr['rows'] ?? []) as $row) $out['sources'][] = [$row['dimensionValues'][0]['value'], (int) $row['metricValues'][0]['value']];
+    }
     wp_set_current_user($prev);
     $out['updated'] = time();
-    if (!empty($GLOBALS['sdl_ga_err'])) {   /* błędu nie zapamiętujemy; oddajemy ostatnie dobre dane, żeby licznik w HA nie spadał do zera */
-        update_option('sdl_ga_err_log', ['t' => time(), 'msg' => $GLOBALS['sdl_ga_err'], 'user' => $prev], false);
+    return $out;
+}
+function sdl_ga_stats() {
+    $c = get_transient('sdl_ga2');
+    if ($c !== false) { if (!get_option('sdl_ga_last')) update_option('sdl_ga_last', $c, false); return $c; }
+    $st = get_option('googlesitekit_analytics-4_settings');
+    $cand = [];
+    if (is_array($st) && !empty($st['ownerID'])) $cand[] = (int) $st['ownerID'];
+    /* po ponownym połączeniu Site Kit inne konto administratora może być zalogowane do Google niż zapisany właściciel modułu – próbujemy po kolei */
+    foreach (get_users(['role' => 'administrator', 'fields' => 'ID']) as $id) if (!in_array((int) $id, $cand, true)) $cand[] = (int) $id;
+    if (!$cand) return new WP_Error('sdl_ga', 'brak właściciela Site Kit', ['status' => 500]);
+    $prev = get_current_user_id();
+    $out = null; $err = ''; $tried = [];
+    foreach ($cand as $uid) {
+        $out = sdl_ga_run($uid);
+        $err = $GLOBALS['sdl_ga_err'] ?? '';
+        $tried[] = $uid;
+        if (!$err) break;
+    }
+    if ($err) {   /* błędu nie zapamiętujemy; oddajemy ostatnie dobre dane, żeby licznik w HA nie spadał do zera */
+        update_option('sdl_ga_err_log', ['t' => time(), 'msg' => $err, 'user' => $prev, 'tried' => $tried], false);
         $last = get_option('sdl_ga_last');
-        if (is_array($last)) { $last['stale'] = true; $last['error'] = $GLOBALS['sdl_ga_err']; return $last; }
-        $out['error'] = $GLOBALS['sdl_ga_err']; return $out;
+        if (is_array($last)) { $last['stale'] = true; $last['error'] = $err; return $last; }
+        $out['error'] = $err; return $out;
     }
     set_transient('sdl_ga2', $out, HOUR_IN_SECONDS);
     update_option('sdl_ga_last', $out, false);
