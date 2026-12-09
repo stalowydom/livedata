@@ -291,3 +291,8 @@ a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow
 .sdl-prad-soon{border:2px dashed #4b5563;border-radius:12px;padding:18px;text-align:center;color:var(--sdl-muted);margin-top:18px}.sdl-prad-soon b{color:#fbbf24;font-size:18px}
 @media (max-width:700px){.sdl-prad-row{grid-template-columns:1fr;gap:6px}}
 .sdl-prad-n small{display:block;font-size:12px;opacity:.8}
+.sdl-sl-tests{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:6px 0 4px}
+.sdl-sl-test{margin:0;background:#000;border-radius:10px;overflow:hidden;border:1px solid var(--sdl-line)}
+.sdl-sl-test img{display:block;width:100%;height:auto}
+.sdl-sl-test figcaption{background:var(--sdl-card);padding:8px 12px;font-size:13px;color:var(--sdl-muted);line-height:1.4}
+.sdl-sl-test figcaption b{color:#fff;font-size:14px}

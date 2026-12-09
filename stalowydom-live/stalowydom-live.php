@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.71.2
+Version: 1.72.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.71.2');
+define('SDL_VER', '1.72.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1192,7 +1192,8 @@ add_shortcode('sdl_starlink', function () {
     $names = ['heiko' => 'Pompa ciepła', 'dom' => 'Cały dom (licznik)', 'reqnet' => 'Rekuperator', 'maty' => 'Maty i zawór mieszający', 'pompa_cwu' => 'Pompa cyrkulacyjna CWU', 'serwer' => 'Serwer domowy', 'starlink' => 'Antena Starlink'];
     $pushes = 288; $bytes_push = 1200;                         /* jedna wysyłka: wszystkie urządzenia, ok. 1,2 KB danych */
     $mb_day = $pushes * $bytes_push / 1e6; $mb_https = 3.5;
-    $sec = $mb_https * 8 / 200;                                 /* przy 200 Mbit/s */
+    $up = 40;                                                   /* wysyłanie (upload) Mbit/s – test w aplikacji Starlink 8.12.2026 */
+    $sec = $mb_https * 8 / $up;
     $nf = function ($v) { return number_format((float) $v, 0, ',', ' '); };
     ob_start(); ?>
 <div class="sdl-wrap sdl-bilans sdl-starlink">
@@ -1274,6 +1275,14 @@ add_shortcode('sdl_starlink', function () {
     </table></div>
     <p class="sdl-note">Ceny regularne planów domowych w Polsce (grudzień 2026), bez promocji dla nowych klientów. Prędkości wg Starlinka to wartości maksymalne, niegwarantowane – w godzinach szczytu bywają niższe.</p>
   </div>
+  <h4 class="sdl-subh" id="testy-predkosci">Przykładowe testy prędkości (aplikacja Starlink)</h4>
+  <div class="sdl-sl-tests">
+      <figure class="sdl-sl-test"><img src="<?php echo esc_url(SDL_URL . 'assets/img/starlink-test-286-50.webp'); ?>" width="540" height="194" loading="lazy" alt="Test prędkości w aplikacji Starlink: pobieranie 286 Mb/s, wysyłanie 50 Mb/s, ping 21 ms"><figcaption><b>286 / 50 Mbit/s · 21 ms</b><br>antena Mini, plan Max</figcaption></figure>
+      <figure class="sdl-sl-test"><img src="<?php echo esc_url(SDL_URL . 'assets/img/starlink-test-247-44.webp'); ?>" width="540" height="194" loading="lazy" alt="Test prędkości w aplikacji Starlink: pobieranie 247 Mb/s, wysyłanie 44 Mb/s, ping 21 ms"><figcaption><b>247 / 44 Mbit/s · 21 ms</b><br>antena Mini, plan Max</figcaption></figure>
+      <figure class="sdl-sl-test"><img src="<?php echo esc_url(SDL_URL . 'assets/img/starlink-test-174-39.webp'); ?>" width="540" height="194" loading="lazy" alt="Test prędkości w aplikacji Starlink: pobieranie 174 Mb/s, wysyłanie 39 Mb/s, ping 24 ms"><figcaption><b>174 / 39 Mbit/s · 24 ms</b><br>antena Mini, 8.12.2026</figcaption></figure>
+      <figure class="sdl-sl-test"><img src="<?php echo esc_url(SDL_URL . 'assets/img/starlink-test-104-41.webp'); ?>" width="540" height="194" loading="lazy" alt="Test prędkości w aplikacji Starlink: pobieranie 104 Mb/s, wysyłanie 41 Mb/s, ping 23 ms"><figcaption><b>104 / 41 Mbit/s · 23 ms</b><br>antena Mini – słabszy moment</figcaption></figure>
+  </div>
+  <p class="sdl-note">Pobieranie / wysyłanie i ping z testu w aplikacji Starlink, antena Mini. Wyniki mocno się wahają – zależą od pory dnia, obciążenia sieci i położenia satelitów, więc liczy się zakres, a nie pojedynczy pomiar: u nas zwykle ok. 100–290 Mbit/s pobierania i ok. 40–50 Mbit/s wysyłania (bywa i ok. 20) przy pingu 20–24 ms. Wyniki powyżej 200 Mbit/s to plan Max. Plan 200 Mb/s ogranicza pobieranie do 200 Mbit/s – i robi to precyzyjnie: nasze testy na nim kończyły się na 195–199 Mbit/s. Testy anteny Standard dodamy po jej podłączeniu.</p>
 
   <h3 class="sdl-bil-h" id="mini-kontra-standard">Mini kontra Standard</h3>
   <p>Mamy obie anteny. Każda popracuje na tym samym dachu, z tym samym routerem i tym samym domem w tle – porównanie rośnie z każdym dniem pomiaru.</p>
@@ -1307,9 +1316,10 @@ add_shortcode('sdl_starlink', function () {
   <div class="sdl-kpis">
     <div class="sdl-kpi"><div class="sdl-kpi-label">Odczytów w ostatniej dobie</div><div class="sdl-kpi-val"><?php echo $nf($st['day']); ?></div><div class="sdl-kpi-sub">zapisanych w bazie strony</div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Dane na dobę</div><div class="sdl-kpi-val">ok. <?php echo sdl_num($mb_day, 2); ?> <small>MB</small></div><div class="sdl-kpi-sub">z szyfrowaniem i nagłówkami ok. <?php echo sdl_num($mb_https, 1); ?> MB</div></div>
-    <div class="sdl-kpi"><div class="sdl-kpi-label">Przy 200 Mbit/s to</div><div class="sdl-kpi-val"><?php echo sdl_num($sec, 2); ?> <small>s</small></div><div class="sdl-kpi-sub">tyle trwałoby wysłanie danych z całej doby naraz</div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Przy wysyłaniu ok. <?php echo (int) $up; ?> Mbit/s to</div><div class="sdl-kpi-val"><?php echo sdl_num($sec, 1); ?> <small>s</small></div><div class="sdl-kpi-sub">tyle trwałoby wysłanie danych z całej doby naraz</div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Odczytów w bazie łącznie</div><div class="sdl-kpi-val"><?php echo $nf($st['total']); ?></div><div class="sdl-kpi-sub"><?php echo $st['first'] ? 'pomiary od ' . esc_html(wp_date('j.m.Y', strtotime($st['first'] . ' UTC'), sdl_tz())) . ' + historia z Home Assistant' : ''; ?></div></div>
   </div>
+  <p class="sdl-note">Czas liczymy dla wysyłania, bo odczyty płyną z domu na stronę. Wysyłanie (upload) Starlinka jest kilka razy wolniejsze niż pobieranie: test w aplikacji Starlink (8.12.2026, antena Mini) pokazał ok. 170 Mbit/s pobierania i ok. 40 Mbit/s wysyłania – <a href="#testy-predkosci">więcej testów</a>.</p>
   <?php $use = [['maj', 1.17], ['czerwiec', 2.00], ['lipiec', 1.40], ['sierpień', 2.03], ['wrzesień', 1.46], ['październik', 1.46], ['listopad*', 1.02]];
         $u_sum = array_sum(array_column($use, 1)); $u_days = 210; $u_gb_day = $u_sum * 1000 / $u_days; $u_max = max(array_column($use, 1));
         $u_share = $mb_https / ($u_gb_day * 1000) * 100; ?>
