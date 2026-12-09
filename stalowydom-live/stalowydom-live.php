@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.71.1
+Version: 1.71.2
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.71.1');
+define('SDL_VER', '1.71.2');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2230,7 +2230,7 @@ add_shortcode('sdl_noel', function () {
 <p>Żeby maty dostały wodę 31 °C, zbiornik musi mieć o kilka stopni więcej – a pompa im cieplej grzeje, tym niższy COP. Dlatego planujemy <b>wymiennik płytowy zamiast dolnej wężownicy</b>:</p>
 <table class="sdl-table sdl-table-text"><tr><th></th><th>Dziś (wężownica)</th><th>Plan (wymiennik płytowy)</th></tr>
 <tr><td>Strata temperatury</td><td>CO ok. 4 K, CWU ok. 3 K</td><td>cel 0,6–1 K</td></tr>
-<tr><td>Pobór z zbiornika</td><td>wężownica 65–85 cm</td><td>gniazdo 2" na 97 cm, powrót na 45 cm, własna pompka 0,5–0,6 m³/h</td></tr>
+<tr><td>Pobór ze zbiornika</td><td>wężownica 65–85 cm</td><td>gniazdo 2" na 97 cm, powrót na 45 cm, własna pompka 0,5–0,6 m³/h</td></tr>
 <tr><td>Strona mat</td><td colspan="2">bez zmian: zawór mieszający i regulacja Sinum</td></tr>
 <tr><td>Spodziewany zysk</td><td colspan="2">6–10 % mniej prądu na ogrzewanie (szacunek, niepotwierdzony)</td></tr></table>
 <p><b>Test 04.12.2026:</b> zadaną obniżyliśmy o 5 K, żeby zasymulować chłodniejszy zbiornik. Moc spadła o 8–9 %, ale sprężarka nie zeszła z ok. 52–55 Hz, a energia na cykl się nie zmieniła. Bez ciepłomierza nie potwierdzimy zysku z COP – dlatego ciepłomierz jest częścią planu.</p>
