@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.72.1
+Version: 1.73.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.72.1');
+define('SDL_VER', '1.73.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1096,7 +1096,7 @@ function sdl_kwh_price() { $p = (float) get_option('sdl_kwh_price', 1.10); retur
    outages, outage_s – liczniki przerw z automatyzacji HA (przerwa = utrata pakietów ≥ 50 % lub brak odczytu, rozdzielczość 5 s);
    online/obstructed/heating 0/1; dish: 1 = Mini, 2 = Standard (z wersji sprzętu anteny). */
 function sdl_starlink_samples() {
-    return sdl_cached('sl_samples2', function () {
+    return sdl_cached('sl_samples3', function () {
         global $wpdb; $t = sdl_table();
         $rows = $wpdb->get_results("SELECT ts, metric, value FROM $t WHERE device='starlink' AND ts >= UTC_TIMESTAMP() - INTERVAL 400 DAY ORDER BY ts");
         $by = [];   /* ts w bazie to UTC – czas liczymy w PHP (UNIX_TIMESTAMP zależy od strefy sesji MySQL) */
@@ -1104,7 +1104,7 @@ function sdl_starlink_samples() {
         $out = []; $prev = null; $dish = 1;
         foreach ($by as $t => $v) {
             if (isset($v['dish'])) $dish = (int) $v['dish'];
-            $s = ['t' => $t, 'dish' => $dish, 'ping' => $v['ping'] ?? null, 'drop' => $v['drop'] ?? null, 'power' => $v['power'] ?? null, 'dt' => 0, 'e' => 0.0, 'gb' => 0.0, 'n' => 0, 'os' => 0];
+            $s = ['t' => $t, 'dish' => $dish, 'ping' => $v['ping'] ?? null, 'drop' => $v['drop'] ?? null, 'power' => $v['power'] ?? null, 'dt' => 0, 'e' => 0.0, 'gb' => 0.0, 'dl' => 0.0, 'ul' => 0.0, 'n' => 0, 'os' => 0];
             if ($prev) {
                 $dt = $t - $prev['t'];
                 $s['dt'] = $dt <= 900 ? $dt : 0;                 /* dłuższa luka w danych = czas nieznany, nie liczymy go */
@@ -1113,7 +1113,7 @@ function sdl_starlink_samples() {
                     $d = $v[$k] - $prev['raw'][$k];
                     return $d >= 0 ? $d : $v[$k];
                 };
-                $s['e'] = $inc('energy_total'); $s['gb'] = $inc('dl_gb') + $inc('ul_gb');
+                $s['e'] = $inc('energy_total'); $s['dl'] = $inc('dl_gb'); $s['ul'] = $inc('ul_gb'); $s['gb'] = $s['dl'] + $s['ul'];
                 $s['n'] = (int) round($inc('outages')); $s['os'] = (int) round($inc('outage_s'));
             }
             $s['raw'] = array_intersect_key($v, array_flip(['energy_total', 'dl_gb', 'ul_gb', 'outages', 'outage_s']));
@@ -1172,7 +1172,16 @@ function sdl_starlink_data() {
         foreach ($w30 as $s) if ($s['n'] > 0) $hours[(int) wp_date('G', $s['t'], sdl_tz())] += $s['n'];
         $dish = [];
         foreach ([1, 2] as $d) { $x = array_values(array_filter($S, function ($s) use ($d) { return $s['dish'] === $d; })); $dish[$d] = $x ? sdl_starlink_agg($x) : null; }
-        return ['w7' => $a7, 'w30' => $a30, 'share' => $share, 'hours' => $hours, 'dish' => $dish];
+        /* dane na dobę (doba lokalna): pobrane (DL) i wysłane (UL) w GB, ostatnie 14 dób; pierwsza doba pomiaru może być niepełna */
+        $days = [];
+        foreach ($S as $s) {
+            if ($s['t'] < $now - 15 * 86400 || ($s['dl'] <= 0 && $s['ul'] <= 0)) continue;
+            $k = wp_date('Y-m-d', $s['t'], sdl_tz());
+            if (!isset($days[$k])) $days[$k] = [$s['t'], 0.0, 0.0];
+            $days[$k][1] += $s['dl']; $days[$k][2] += $s['ul'];
+        }
+        ksort($days); $days = array_slice($days, -14, null, true);
+        return ['w7' => $a7, 'w30' => $a30, 'share' => $share, 'hours' => $hours, 'dish' => $dish, 'days' => $days];
     }, 300);
 }
 
@@ -1256,6 +1265,30 @@ add_shortcode('sdl_starlink', function () {
     <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Za 1 GB danych</div><div class="sdl-kpi-val"><?php echo sdl_num($a7['wh_gb'], 1); ?> <small>Wh</small></div><div class="sdl-kpi-sub">prąd anteny / pobrane i wysłane dane (<?php echo sdl_num($a7['gb'], 0); ?> GB)</div></div>
   </div>
 
+  <?php $DD = $D['days']; $today_k = wp_date('Y-m-d', time(), sdl_tz()); $first_k = $DD ? array_key_first($DD) : null;
+        $full = array_filter($DD, function ($v, $k) use ($today_k, $first_k) { return $k !== $today_k && $k !== $first_k; }, ARRAY_FILTER_USE_BOTH);
+        $dmax = 0.01; foreach ($DD as $v) $dmax = max($dmax, $v[1], $v[2]);
+        $avg_dl = $full ? array_sum(array_column($full, 1)) / count($full) : null; $avg_ul = $full ? array_sum(array_column($full, 2)) / count($full) : null;
+        $rec = $full ? max(array_column($full, 1)) : null; ?>
+  <h3 class="sdl-bil-h" id="dane-na-dobe">Ile danych na dobę: pobrane i wysłane</h3>
+  <p>Antena liczy ruch w obie strony: <b>DL</b> (download) to dane pobrane z internetu do domu, <b>UL</b> (upload) – wysłane z domu w świat (m.in. odczyty na tę stronę, kopie zapasowe, wideorozmowy). Poniżej suma z każdej doby.</p>
+  <div class="sdl-kpis">
+    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Pobrane (DL) – średnio na dobę</div><div class="sdl-kpi-val"><?php echo sdl_num($avg_dl, 1); ?> <small>GB</small></div><div class="sdl-kpi-sub">pełne doby od początku pomiaru</div></div>
+    <div class="sdl-kpi" style="border-top-color:#f97316"><div class="sdl-kpi-label">Wysłane (UL) – średnio na dobę</div><div class="sdl-kpi-val"><?php echo sdl_num($avg_ul, 1); ?> <small>GB</small></div><div class="sdl-kpi-sub">pełne doby od początku pomiaru</div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Najwięcej pobrane w dobie</div><div class="sdl-kpi-val"><?php echo sdl_num($rec, 1); ?> <small>GB</small></div><div class="sdl-kpi-sub">rekord z pełnych dób</div></div>
+    <div class="sdl-kpi"><div class="sdl-kpi-label">Dziś do tej pory</div><div class="sdl-kpi-val"><?php echo isset($DD[$today_k]) ? sdl_num($DD[$today_k][1], 1) . ' <small>/ ' . sdl_num($DD[$today_k][2], 1) . ' GB</small>' : '–'; ?></div><div class="sdl-kpi-sub">pobrane / wysłane</div></div>
+  </div>
+  <div class="sdl-card">
+    <div class="sdl-head"><h3>Dane na dobę (GB)</h3><span class="sdl-note" style="margin:0">ostatnie 14 dób</span></div>
+    <?php if ($DD) : ?>
+    <div class="sdl-sl-days" role="img" aria-label="Pobrane i wysłane dane Starlink na dobę, w GB"><?php foreach ($DD as $k => $v) {
+        $part = ($k === $first_k || $k === $today_k) ? ' sdl-sl-part' : '';
+        echo '<div class="sdl-sl-day' . $part . '" title="' . esc_attr(wp_date('j.m', $v[0], sdl_tz()) . ': pobrane ' . sdl_num($v[1], 2) . ' GB, wysłane ' . sdl_num($v[2], 2) . ' GB' . ($part ? ' (doba niepełna)' : '')) . '"><div class="sdl-sl-bars"><span class="dl" style="height:' . max(2, round($v[1] / $dmax * 100)) . '%"></span><span class="ul" style="height:' . max(2, round($v[2] / $dmax * 100)) . '%"></span></div><b>' . esc_html(sdl_num($v[1], 1)) . '</b><i>' . esc_html(sdl_num($v[2], 1)) . '</i><em>' . esc_html(wp_date('j.m', $v[0], sdl_tz())) . '</em></div>';
+    } ?></div>
+    <p class="sdl-note"><span class="sdl-sl-key dl"></span> pobrane (DL) · <span class="sdl-sl-key ul"></span> wysłane (UL). Pod słupkami: GB pobrane, GB wysłane, data. Pierwsza i bieżąca doba są niepełne (jaśniejsze słupki). Liczniki anteny w Home Assistant; po restarcie liczymy przyrosty od zera, więc drobne straty są możliwe. Pomiar od 8.12.2026.</p>
+    <?php else : ?><p class="sdl-note">Czekamy na pierwsze dane o przesyle.</p><?php endif; ?>
+  </div>
+
   <h3 class="sdl-bil-h" id="abonament">Abonament: plan 200 Mb/s i test planu Max</h3>
   <p>Do 8 grudnia 2026 korzystaliśmy z planu <b>W domu – 200 Mb/s</b> (190 zł/mies.). Prędkość pobierania jest w nim ograniczona do 200 Mbit/s – i dokładnie tyle widzieliśmy.</p>
   <ul class="sdl-sl-list">
@@ -1309,7 +1342,7 @@ add_shortcode('sdl_starlink', function () {
     </table></div>
     <p class="sdl-note">Anteny pracują w różnych dniach, więc pogoda i obciążenie sieci nie są identyczne – porównanie nabierze sensu po kilku tygodniach każdej z nich. Prędkości łącza na razie nie podajemy: Home Assistant widzi tylko bieżący ruch w domu, a nie możliwości łącza – do uczciwego porównania potrzebne są osobne testy prędkości o stałych porach. * wg danych sprzedawców, sprawdzimy pomiarem.</p>
   </div>
-<?php echo sdl_sr_block('<p>Starlink na żywo (' . esc_html(sdl_when($L['ts'])) . '): antena ' . esc_html($dname[$cur] ?? 'Starlink') . ', ping ' . sdl_num($lv['ping'] ?? null, 0) . ' ms, utracone pakiety ' . sdl_num($lv['drop'] ?? null, 1) . ' %, pobór ' . sdl_num($lv['power'] ?? null, 0) . ' W. ' . esc_html(ucfirst(sdl_sl_period($a7, 7))) . ': dostępność ' . sdl_num($a7['avail'], 2) . ' %, przerwy na dobę ' . sdl_num($a7['per_day'], 1) . ', ping mediana ' . sdl_num($a7['ping_med'], 0) . ' ms, 95% poniżej ' . sdl_num($a7['ping_p95'], 0) . ' ms, energia ' . sdl_num($a7['kwh_day'], 2) . ' kWh/dobę.</p>'); ?>
+<?php echo sdl_sr_block('<p>Starlink na żywo (' . esc_html(sdl_when($L['ts'])) . '): antena ' . esc_html($dname[$cur] ?? 'Starlink') . ', ping ' . sdl_num($lv['ping'] ?? null, 0) . ' ms, utracone pakiety ' . sdl_num($lv['drop'] ?? null, 1) . ' %, pobór ' . sdl_num($lv['power'] ?? null, 0) . ' W. ' . esc_html(ucfirst(sdl_sl_period($a7, 7))) . ': dostępność ' . sdl_num($a7['avail'], 2) . ' %, przerwy na dobę ' . sdl_num($a7['per_day'], 1) . ', ping mediana ' . sdl_num($a7['ping_med'], 0) . ' ms, 95% poniżej ' . sdl_num($a7['ping_p95'], 0) . ' ms, energia ' . sdl_num($a7['kwh_day'], 2) . ' kWh/dobę, przesył danych na dobę: pobrane ' . sdl_num($avg_dl, 1) . ' GB, wysłane ' . sdl_num($avg_ul, 1) . ' GB.</p>'); ?>
 
   <h3 class="sdl-bil-h">Ciekawostka: ile danych dom wysyła na tę stronę</h3>
   <p>Wszystkie liczby, wykresy i kafelki na tej stronie przychodzą prosto z naszego domu – przez to samo łącze satelitarne. Co 5 minut Home Assistant zbiera odczyty ze wszystkich urządzeń i wysyła je tutaj: to <?php echo (int) $pushes; ?> wysyłek na dobę, za każdym razem ok. 56 wartości (temperatury, moce, liczniki energii, przepływy powietrza).</p>
