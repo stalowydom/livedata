@@ -296,3 +296,6 @@ a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow
 .sdl-sl-test img{display:block;width:100%;height:auto}
 .sdl-sl-test figcaption{background:var(--sdl-card);padding:8px 12px;font-size:13px;color:var(--sdl-muted);line-height:1.4}
 .sdl-sl-test figcaption b{color:#fff;font-size:14px}
+.sdl-instr{margin:28px 0}
+.sdl-instr-btn{display:inline-block;padding:12px 22px;border-radius:10px;background:var(--sdl-card);border:1px solid var(--sdl-line);color:#fff;font-weight:600;text-decoration:none}
+.sdl-instr-btn:hover{border-color:#fff}
