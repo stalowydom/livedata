@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Makieta – Aquilo</title><link rel="stylesheet" href="sdl.css">
+<style>
+body{margin:0;background:#0f1419;font-family:system-ui,sans-serif;padding:24px;color:#fff}
+.page{max-width:980px;margin:auto}
+.ver{border:1px solid #334150;border-radius:10px;padding:6px 14px;color:#9aa5b1;font-size:14px;display:inline-block;margin-bottom:14px}
+.eyebrow{color:#f97316;font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+h1{font-size:36px;line-height:1.15;margin:6px 0 14px;text-transform:uppercase}
+h2{font-size:22px;margin:40px 0 14px}
+p,li{font-size:16px;line-height:1.6;color:#e6ebf0}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);background:#242f3a;border-radius:14px;overflow:hidden}
+.hero img{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+.hero .tx{padding:26px 28px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.tile{background:#242f3a;border-radius:10px;padding:16px 18px;border-top:3px solid #f97316}
+.tile .l{font-size:12px;color:#9aa5b1;text-transform:uppercase;letter-spacing:.05em}
+.tile .v{font-size:26px;font-weight:700;margin-top:4px}.tile .s{font-size:13px;color:#9aa5b1;margin-top:2px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.step{background:#242f3a;border-radius:12px;padding:20px;position:relative}
+.step .n{width:34px;height:34px;border-radius:50%;background:#f97316;color:#111;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.step h3{margin:0 0 8px;font-size:17px;text-transform:uppercase}.step p{margin:0;font-size:15px}
+.step img{width:100%;border-radius:8px;margin-top:12px;display:block;aspect-ratio:4/3;object-fit:cover}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.app{background:#242f3a;border-radius:12px;padding:18px;text-align:center}
+.app .ph{height:440px;display:flex;align-items:center;justify-content:center}.app img{max-height:440px;max-width:100%;border-radius:10px}
+.app .c{color:#9aa5b1;font-size:14px;margin-top:10px}
+.specs{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.film{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:center;background:#242f3a;border-radius:12px;padding:18px}
+.yt{aspect-ratio:16/9;background:#000;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#6b7785;font-size:14px}
+.btn{display:inline-block;background:#f97316;color:#111;font-weight:700;padding:10px 20px;border-radius:6px;text-decoration:none;margin-top:6px}
+.cta{margin-top:40px;background:#242f3a;border-radius:12px;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:20px}
+.cta h3{margin:0 0 6px;color:#f97316;text-transform:uppercase;font-size:20px}.cta p{margin:0}
+.btn2{border:2px solid #f97316;color:#fff;padding:10px 24px;border-radius:6px;text-decoration:none;white-space:nowrap}
+@media(max-width:760px){body{padding:12px}h1{font-size:26px}.hero,.steps,.apps,.film{grid-template-columns:1fr}.tiles{grid-template-columns:1fr}.specs{grid-template-columns:1fr 1fr}.hero img{height:260px}.cta{flex-direction:column;align-items:flex-start}.app .ph{height:auto}}
+</style></head><body><div class="page">
+<div class="ver">Wersja 1.4 · 20.12.2026 · co nowego ▾</div>
+<div class="hero"><img src="produkt.jpg" alt="Czujnik Aquilo WiFi"><div class="tx">
+<div class="eyebrow">Case study</div><h1>Aquilo WiFi: czujnik poziomu cieczy, bezprzewodowy</h1>
+<p>Czujnik Aquilo monitoruje poziom napełnienia zbiornika. Dzięki aplikacji mobilnej (Android/iOS) można na bieżąco monitorować stan zapełnienia szamba.</p>
+<p>Dodatkowo czujnik przeprowadza estymację, kiedy zbiornik zostanie zapełniony i wysyła do 7 dni wcześniej powiadomienie. Powiadomienie może także otrzymać firma, z którą mamy podpisaną umowę na odbiór nieczystości. Ponadto czujnik uczy się głębokości zbiornika.</p></div></div>
+<div class="tiles">
+<div class="tile"><div class="l">Montaż</div><div class="v">03.05.2025</div><div class="s">nasz egzemplarz</div></div>
+<div class="tile"><div class="l">Bateria</div><div class="v">fabryczna</div><div class="s">wymian: 0</div></div>
+<div class="tile"><div class="l">Poziom baterii</div><div class="v">99 %</div><div class="s">odczyt z 19.12.2026</div></div></div>
+
+<h2>Jak to działa</h2>
+<div class="steps">
+<div class="step"><div class="n">1</div><h3>Problem | potrzeba</h3><p>Jak zdalnie monitorować zapełnienie zbiornika na nieczystości? Jak z wyprzedzeniem znać dzień zapełnienia zbiornika?</p></div>
+<div class="step"><div class="n">2</div><h3>Rozwiązanie</h3><p>Bezprzewodowy czujnik poziomu cieczy wysyła informację o poziomie do aplikacji.</p><img src="studzienka.jpg" alt="Czujnik Aquilo zamontowany w zbiorniku szamba"></div>
+<div class="step"><div class="n">3</div><h3>Aplikacja</h3><p>Bezprzewodowy czujnik poziomu cieczy wysyła informację o poziomie do aplikacji.</p></div></div>
+
+<h2 id="aplikacja">Aplikacja: wcześniej i teraz</h2>
+<div class="apps">
+<div class="app"><div class="ph"><img src="stara.jpg" alt="Stara aplikacja"></div><div class="c">Wcześniejsza wersja aplikacji</div></div>
+<div class="app"><div class="ph"><img src="nowa.webp" alt="Nowa aplikacja"></div><div class="c">Nowa wersja aplikacji</div></div></div>
+
+<h2>Dane techniczne czujnika</h2>
+<div class="specs">
+<div class="tile"><div class="l">Zakres pomiarowy</div><div class="v">10 cm – 6 m</div><div class="s">głębokość zbiornika</div></div>
+<div class="tile"><div class="l">Zasięg</div><div class="v">do 20 m</div><div class="s">między nadajnikiem a odbiornikiem, bez dodatkowej anteny na przewodzie</div></div>
+<div class="tile"><div class="l">Praca na bateriach</div><div class="v">do 2 lat</div></div>
+<div class="tile"><div class="l">Min. odległość</div><div class="v">10 cm</div><div class="s">między cieczą a nadajnikiem</div></div></div>
+
+<h2>Zobacz film o czujniku Aquilo</h2>
+<div class="film"><div class="yt">▶ film YouTube (bez zmian)</div><div><p>W tym materiale pokazuję montaż czujnika oraz omawiam cechy urządzenia, konfigurację i sposób działania.</p><a class="btn" href="#">Strona producenta</a></div></div>
+
+<div class="cta"><div><h3>Chcesz pokazać swoje urządzenie w realnej instalacji?</h3><p>Tworzę rzetelne case study sprzętu, który pracuje w moim domu. Dane live, testy, filmy i realne wnioski z użytkowania.</p></div><a class="btn2" href="#">Kontakt</a></div>
+</div></body></html>
