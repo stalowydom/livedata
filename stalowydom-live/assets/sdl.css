@@ -299,3 +299,13 @@ a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow
 .sdl-instr{margin:28px 0}
 .sdl-instr-btn{display:inline-block;padding:12px 22px;border-radius:10px;background:var(--sdl-card);border:1px solid var(--sdl-line);color:#fff;font-weight:600;text-decoration:none}
 .sdl-instr-btn:hover{border-color:#fff}
+
+/* telefony: mniej zagnieżdżonych marginesów, więcej miejsca na treść i wykresy */
+@media (max-width:760px){
+.sdl-demo-box{width:100%;margin:10px 0;border-radius:10px}
+.sdl-demo-box>.et_pb_row{padding-left:6px!important;padding-right:6px!important}
+.sdl-wrap{padding:10px;border-radius:10px}
+.sdl-card,.sdl-cap,.sdl-bufsvg{padding:12px}
+.sdl-canvas{height:240px}
+.sdl-rot{bottom:12px}
+}

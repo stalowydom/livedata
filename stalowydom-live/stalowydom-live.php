@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.73.0
+Version: 1.74.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.73.0');
+define('SDL_VER', '1.74.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -572,7 +572,7 @@ function sdl_dataset_ld($name, $desc, $vars) {
 
 function sdl_enqueue() {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
-    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    sdl_enqueue_chartjs();
     wp_enqueue_script('sdl', SDL_URL . 'assets/sdl.js', ['chartjs'], SDL_VER, true);
     wp_localize_script('sdl', 'SDL', ['api' => esc_url_raw(rest_url('sdl/v1/'))]);
 }
@@ -992,7 +992,7 @@ function sdl_donut($split) {
 
 add_shortcode('sdl_bilans', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
-    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    sdl_enqueue_chartjs();
     wp_enqueue_script('sdl-bilans', SDL_URL . 'assets/sdl-bilans.js', ['chartjs'], SDL_VER, true);
     wp_localize_script('sdl-bilans', 'SDL', ['api' => esc_url_raw(rest_url('sdl/v1/'))]);
     $o = sdl_ozc(); $S = sdl_seasons(); $c = $S['compare'];
@@ -1186,7 +1186,7 @@ function sdl_sl_period($a, $days) {
 
 add_shortcode('sdl_starlink', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
-    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    sdl_enqueue_chartjs();
     wp_enqueue_script('sdl-starlink', SDL_URL . 'assets/sdl-starlink.js', ['chartjs'], SDL_VER, true);
     $st = sdl_stream_stats();
     $names = ['heiko' => 'Pompa ciepła', 'dom' => 'Cały dom (licznik)', 'reqnet' => 'Rekuperator', 'maty' => 'Maty i zawór mieszający', 'pompa_cwu' => 'Pompa cyrkulacyjna CWU', 'serwer' => 'Serwer domowy', 'starlink' => 'Antena Starlink'];
@@ -1936,7 +1936,7 @@ add_action('rest_api_init', function () {
 /* ---------- [sdl_cop_pomiar] – COP zmierzony z cykli bufora, porównany z katalogiem (wykład krok po kroku) ---------- */
 add_shortcode('sdl_cop_pomiar', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
-    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    sdl_enqueue_chartjs();
     wp_enqueue_script('sdl-cop', SDL_URL . 'assets/sdl-cop.js', ['chartjs'], SDL_VER, true);
     wp_localize_script('sdl-cop', 'SDLCOP', ['api' => esc_url_raw(rest_url('sdl/v1/cop'))]);
     $D = sdl_cop_data(); $tz = sdl_tz();
@@ -2388,7 +2388,7 @@ add_shortcode('sdl_heiko_demo', function () {
 /* ---------- [sdl_plan] – podział CO/CWU, zawory przeciwzamrożeniowe, plan rozwojowy (treść uzgodniona z właścicielem 27.11.2026) ---------- */
 add_shortcode('sdl_plan', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
-    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    sdl_enqueue_chartjs();
     wp_enqueue_script('sdl-zawor', SDL_URL . 'assets/sdl-zawor.js', ['chartjs'], SDL_VER, true);
     wp_localize_script('sdl-zawor', 'SDLZAW', ['maty' => rest_url('sdl/v1/series?device=maty&metrics=zawor_zadana,zawor_temp&range=48h'), 'heiko' => rest_url('sdl/v1/series?device=heiko&metrics=setpoint,outdoor&range=48h')]);
     ob_start(); ?>
@@ -2542,7 +2542,7 @@ function sdl_heiko_krzywa() {
 /* [sdl_prowadzenie] – rozdział „Prowadzenie pompy i dobór mocy” (osobny od laboratorium) */
 add_shortcode('sdl_prowadzenie', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
-    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    sdl_enqueue_chartjs();
     wp_enqueue_script('sdl-prowadzenie', SDL_URL . 'assets/sdl-prowadzenie.js', ['chartjs'], SDL_VER, true);
     wp_localize_script('sdl-prowadzenie', 'SDLPROW', ['url' => rest_url('sdl/v1/series?device=heiko&metrics=power,hz&range=12h'), 'curveUrl' => rest_url('sdl/v1/series?device=heiko&metrics=setpoint,outdoor&range=48h'), 'curve' => sdl_heiko_krzywa()]);
     ob_start(); ?>
@@ -2678,7 +2678,7 @@ add_shortcode('sdl_odszranianie', function ($atts) {
     $a = shortcode_atts(['device' => 'heiko_defrost'], $atts);
     if (!sdl_key_ok($a['device'])) return '';
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
-    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    sdl_enqueue_chartjs();
     wp_enqueue_script('sdl-defrost', SDL_URL . 'assets/sdl-defrost.js', ['chartjs'], SDL_VER, true);
     wp_localize_script('sdl-defrost', 'SDL', ['api' => esc_url_raw(rest_url('sdl/v1/'))]);
     ob_start(); ?>
@@ -2965,12 +2965,32 @@ img.wp-image-21{height:auto !important;object-fit:contain}
 .wpforms-container label.wpforms-error,.wpforms-container em.wpforms-error{color:#ff8a80 !important}
 .wpforms-confirmation-container-full{background:#242f3a !important;border-color:#f97316 !important;color:#e6edf3 !important}
 @media (min-width:768px){.et_pb_row:has(>.et_pb_column>.et_pb_blurb){align-items:stretch}.et_pb_column:has(>.et_pb_blurb){display:flex;flex-direction:column}.et_pb_column>.et_pb_blurb{flex:1 1 auto}.et_pb_column>.et_pb_image:empty{display:none}}
+/* telefony: treść na prawie całą szerokość (Divi zostawia po 10 % z każdej strony) */
+@media (max-width:767px){.et_pb_row{width:94%!important}.et_pb_section{padding-left:0!important;padding-right:0!important}}
 /* strona główna: całość mieści się na ekranie 16:9 (1920×1080) */
 @media (min-width:981px){body.home .et_pb_section_0 img{max-height:230px;width:auto;margin:0 auto;display:block}body.home .et_pb_section_1{padding-top:28px!important;padding-bottom:28px!important}body.home .et_pb_section_2{padding-top:32px!important;padding-bottom:36px!important}body.home .et_pb_section_0_tb_footer{padding-top:28px!important;padding-bottom:28px!important}}
 </style>
 
 SDLCSS;
 }, 99);
+
+/* Chart.js + wtyczka dopasowująca wykresy do wąskich ekranów (bez tytułów osi, mniej podpisów, ciaśniejsza legenda) */
+function sdl_enqueue_chartjs() {
+    if (wp_script_is('chartjs', 'enqueued')) return;
+    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    wp_add_inline_script('chartjs', <<<'SDLJS'
+Chart.register({id:'sdlMob',beforeInit:function(c){
+  if(window.innerWidth>600)return;var o=c.config.options||{},s=o.scales||{};
+  Object.keys(s).forEach(function(k){var a=s[k];if(!a)return;
+    if(a.title)a.title.display=false;
+    a.ticks=a.ticks||{};a.ticks.font={size:12};
+    if(k==='x'){a.ticks.maxTicksLimit=Math.min(a.ticks.maxTicksLimit||4,4);a.ticks.maxRotation=0;a.ticks.autoSkip=true;}
+  });
+  var l=o.plugins&&o.plugins.legend;if(l&&l.labels){l.labels.boxWidth=10;l.labels.boxHeight=10;l.labels.padding=8;l.labels.font={size:12};}
+}});
+SDLJS
+    );
+}
 
 /* ---------- aktualizacje z GitHuba (Releases) ---------- */
 
