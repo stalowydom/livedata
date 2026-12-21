@@ -2965,8 +2965,8 @@ img.wp-image-21{height:auto !important;object-fit:contain}
 .wpforms-container label.wpforms-error,.wpforms-container em.wpforms-error{color:#ff8a80 !important}
 .wpforms-confirmation-container-full{background:#242f3a !important;border-color:#f97316 !important;color:#e6edf3 !important}
 @media (min-width:768px){.et_pb_row:has(>.et_pb_column>.et_pb_blurb){align-items:stretch}.et_pb_column:has(>.et_pb_blurb){display:flex;flex-direction:column}.et_pb_column>.et_pb_blurb{flex:1 1 auto}.et_pb_column>.et_pb_image:empty{display:none}}
-/* telefony: treść na prawie całą szerokość (Divi zostawia po 10 % z każdej strony) */
-@media (max-width:767px){.et_pb_row{width:94%!important}.et_pb_section{padding-left:0!important;padding-right:0!important}}
+/* telefony i telefon w poziomie: treść na prawie całą szerokość (Divi zostawia po 10 % z każdej strony) */
+@media (max-width:980px){.et_pb_row{width:94%!important}.et_pb_section{padding-left:0!important;padding-right:0!important}}
 /* strona główna: całość mieści się na ekranie 16:9 (1920×1080) */
 @media (min-width:981px){body.home .et_pb_section_0 img{max-height:230px;width:auto;margin:0 auto;display:block}body.home .et_pb_section_1{padding-top:28px!important;padding-bottom:28px!important}body.home .et_pb_section_2{padding-top:32px!important;padding-bottom:36px!important}body.home .et_pb_section_0_tb_footer{padding-top:28px!important;padding-bottom:28px!important}}
 </style>
