@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.73.0
+Version: 1.74.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.73.0');
+define('SDL_VER', '1.74.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -784,6 +784,20 @@ function sdl_v($dev, $key, $unit = '', $dec = 1) {
     $v = $L['values'][$key] ?? null;
     return '<span data-v="' . esc_attr($dev . '.' . $key) . '" data-dec="' . (int) $dec . '">' . sdl_num($v, $dec) . '</span>' . ($unit !== '' ? ' ' . esc_html($unit) : '');
 }
+
+/* ---------- Aquilo: bieżący poziom baterii czujnika szamba ([sdl_aquilo_bateria]) ----------
+   Urządzenie `aquilo`, metryka `battery` [%] – HA wysyła wyłącznie poziom baterii (nie poziomu w zbiorniku). */
+add_shortcode('sdl_aquilo_bateria', function () {
+    $L = sdl_now_latest('aquilo');
+    $v = $L['values']['battery'] ?? null;
+    if ($v === null) return '<span class="sdl-aq-bat">brak świeżego odczytu</span>';
+    return '<span class="sdl-aq-bat">' . esc_html(sdl_num($v, 0)) . '&nbsp;%</span>';
+});
+add_shortcode('sdl_aquilo_bateria_data', function () {
+    $L = sdl_now_latest('aquilo');
+    if (!isset($L['values']['battery'])) return '';
+    return esc_html('odczyt z ' . wp_date('d.m.Y, H:i', (int) $L['ts']));
+});
 
 add_shortcode('sdl_dom', function ($atts) {
     $a = shortcode_atts(['heiko' => '/heiko/'], $atts);
