@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.72.1
+Version: 1.73.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.72.1');
+define('SDL_VER', '1.73.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2902,6 +2902,19 @@ add_shortcode('sdl_email', function ($atts) {
     $id = 'sdl-mail-' . wp_unique_id();
     return '<a id="' . $id . '" class="sdl-mail" href="#" data-u="' . esc_attr(strrev($u)) . '" data-d="' . esc_attr(strrev($d)) . '">' . $fallback . '</a>'
         . '<script>(function(a){if(!a)return;var r=function(s){return s.split("").reverse().join("")},m=r(a.dataset.u)+String.fromCharCode(64)+r(a.dataset.d);a.href="mai"+"lto:"+m;a.textContent=m;})(document.getElementById("' . $id . '"));</script>';
+});
+
+add_shortcode('sdl_instrukcja', function () {
+    wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
+    $f = SDL_URL . 'assets/doc/heiko-thermal-instrukcja-montazu-2023.pdf';
+    ob_start(); ?>
+<section class="sdl-instr" id="instrukcja">
+  <h2>Instrukcja montażu pompy</h2>
+  <p>Oficjalna instrukcja montażu pomp ciepła Heiko Thermal (modele 6, 9, 12, 15 i 19 kW) z 2023 roku – 116 stron: dane techniczne, tabele wydajności, schematy hydrauliczne i elektryczne, lista nastaw. Na niej opieram się w opisach na tej stronie (np. tabele mocy Thermal 15 na str. 26–27).</p>
+  <p><a class="sdl-instr-btn" href="<?php echo esc_url($f); ?>" target="_blank" rel="noopener">Pobierz instrukcję (PDF, ok. 6 MB)</a></p>
+  <p class="sdl-note">Dokument pochodzi od producenta (Heiko, dystrybutor Refsystem) i jest udostępniony w celach informacyjnych.</p>
+</section>
+<?php return ob_get_clean();
 });
 
 add_shortcode('sdl_wersja', function ($atts, $content = '') {
