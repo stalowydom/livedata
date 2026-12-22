@@ -307,5 +307,6 @@ a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow
 .sdl-wrap{padding:10px;border-radius:10px}
 .sdl-card,.sdl-cap,.sdl-bufsvg{padding:12px}
 .sdl-canvas{height:240px}
-.sdl-rot{bottom:12px}
+.sdl-rot{bottom:78px;right:12px}
 }
+.sdl-legend.sdl-legend-temp{display:flex!important;flex-wrap:wrap;gap:6px 16px}.sdl-legend.sdl-legend-temp span{width:auto;height:auto;flex:0 1 auto;border-radius:0}

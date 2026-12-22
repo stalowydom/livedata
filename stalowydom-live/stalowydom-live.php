@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.76.0
+Version: 1.77.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.76.0');
+define('SDL_VER', '1.77.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2980,6 +2980,11 @@ img.wp-image-21{height:auto !important;object-fit:contain}
 .wpforms-confirmation-container-full{background:#242f3a !important;border-color:#f97316 !important;color:#e6edf3 !important}
 @media (min-width:768px){.et_pb_row:has(>.et_pb_column>.et_pb_blurb){align-items:stretch}.et_pb_column:has(>.et_pb_blurb){display:flex;flex-direction:column}.et_pb_column>.et_pb_blurb{flex:1 1 auto}.et_pb_column>.et_pb_image:empty{display:none}}
 /* telefony i telefon w poziomie: treść na prawie całą szerokość (Divi zostawia po 10 % z każdej strony) */
+/* nic (np. reklama po zgodzie) nie może poszerzyć strony – Chrome na telefonie oddala wtedy całą stronę */
+html{overflow-x:clip}body{overflow-x:clip;position:relative}ins.adsbygoogle,.google-auto-placed{max-width:100%!important}
+/* pływającą plakietkę zgody zastępuje link w stopce */
+#cmplz-manage-consent{display:none!important}
+.sdl-cookie-link{margin:0;padding:10px 12px 18px;text-align:center;background:#1a222a}.sdl-cookie-link button{background:none;border:0;padding:6px 8px;color:#9aa7b4;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}.sdl-cookie-link button:hover{color:#f97316}
 @media (max-width:980px){.et_pb_row:has(.aq){width:100%!important}.et_pb_row{width:94%!important}.et_pb_section{padding-left:0!important;padding-right:0!important}}
 /* strona główna: całość mieści się na ekranie 16:9 (1920×1080) */
 @media (min-width:981px){body.home .et_pb_section_0 img{max-height:230px;width:auto;margin:0 auto;display:block}body.home .et_pb_section_1{padding-top:28px!important;padding-bottom:28px!important}body.home .et_pb_section_2{padding-top:32px!important;padding-bottom:36px!important}body.home .et_pb_section_0_tb_footer{padding-top:28px!important;padding-bottom:28px!important}}
@@ -2987,6 +2992,12 @@ img.wp-image-21{height:auto !important;object-fit:contain}
 
 SDLCSS;
 }, 99);
+
+/* link do zmiany zgody na cookies (Complianz otwiera ustawienia po kliknięciu przycisku .cmplz-manage-consent) */
+add_action('wp_footer', function () {
+    if (is_admin() || (function_exists('is_feed') && is_feed())) return;
+    echo '<p class="sdl-cookie-link"><button type="button" class="cmplz-manage-consent">Ustawienia cookies</button></p>';
+}, 5);
 
 /* Chart.js + wtyczka dopasowująca wykresy do wąskich ekranów (bez tytułów osi, mniej podpisów, ciaśniejsza legenda) */
 function sdl_enqueue_chartjs() {
@@ -3000,6 +3011,10 @@ Chart.register({id:'sdlMob',beforeInit:function(c){
     a.ticks=a.ticks||{};a.ticks.font={size:12};
     if(k==='x'){a.ticks.maxTicksLimit=Math.min(a.ticks.maxTicksLimit||4,4);a.ticks.maxRotation=0;a.ticks.autoSkip=true;}
   });
+  var tt=o.plugins&&o.plugins.tooltip&&o.plugins.tooltip.callbacks;
+  function wr(v){if(Array.isArray(v)){var r=[];v.forEach(function(x){r=r.concat(wr(x))});return r}if(typeof v!=='string'||v.length<=30)return v;var out=[],ln='';v.split(' ').forEach(function(w){if(ln&&(ln+' '+w).length>30){out.push(ln);ln=w}else ln=ln?ln+' '+w:w});if(ln)out.push(ln);return out}
+  if(o.plugins&&o.plugins.tooltip){o.plugins.tooltip.bodyFont={size:12};o.plugins.tooltip.titleFont={size:12};}
+  if(tt)['title','label','afterLabel','footer'].forEach(function(k){var f=tt[k];if(typeof f==='function')tt[k]=function(){return wr(f.apply(this,arguments))}});
   var l=o.plugins&&o.plugins.legend;if(l&&l.labels){l.labels.boxWidth=10;l.labels.boxHeight=10;l.labels.padding=8;l.labels.font={size:12};}
 }});
 SDLJS
