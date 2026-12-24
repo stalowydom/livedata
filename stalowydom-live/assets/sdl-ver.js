@@ -26,6 +26,17 @@
       if (open) lift(); else drop();
     }
     btn.addEventListener('click', function () { setOpen(log.hidden); });
+    var more = log.querySelector('.sdl-ver-more');
+    if (more) {
+      var label = more.textContent;
+      more.addEventListener('click', function () {
+        var open = more.getAttribute('aria-expanded') !== 'true';
+        log.querySelectorAll('.sdl-ver-old').forEach(function (li) { li.hidden = !open; });
+        more.setAttribute('aria-expanded', String(open));
+        more.textContent = open ? 'zwiń starsze wpisy' : label;
+        if (!open) log.scrollTop = 0;
+      });
+    }
     log.querySelectorAll('a.sdl-ver-go').forEach(function (a) {
       a.addEventListener('click', function (e) {
         var id = a.getAttribute('href').slice(1);

@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.77.0
+Version: 1.77.1
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.77.0');
+define('SDL_VER', '1.77.1');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2945,13 +2945,23 @@ add_shortcode('sdl_wersja', function ($atts, $content = '') {
   <?php if ($lines) : ?>
   <div class="sdl-ver-log" hidden>
     <div class="sdl-ver-log-title">Co nowego</div>
-    <ul><?php foreach ($lines as $l) {
+    <?php
+    /* w okienku widać tylko najnowsze wpisy, starsze odsłania przycisk; przy jednym starszym nie chowamy nic */
+    $show = count($lines) > 6 ? 5 : count($lines);
+    ?>
+    <ul><?php foreach (array_values($lines) as $i => $l) {
+        $li = $i < $show ? '<li>' : '<li class="sdl-ver-old" hidden>';
+        /* kotwice wpisane w środku linii nie są linkami – nie pokazujemy ich jako tekstu */
+        $l = preg_replace('/\s#[a-z0-9]+(?:-[a-z0-9]+)+(?=[;,.:)])/', '', $l);
         /* linia może kończyć się kotwicą „ #id” – wtedy prowadzi do opisanego fragmentu strony */
         if (preg_match('/\s#([A-Za-z0-9][A-Za-z0-9_-]*)$/', $l, $m)) {
             $t = trim(substr($l, 0, -strlen($m[0])));
-            echo '<li><a class="sdl-ver-go" href="#' . esc_attr($m[1]) . '">' . esc_html($t) . ' <span aria-hidden="true">→</span></a></li>';
-        } else echo '<li>' . esc_html($l) . '</li>';
+            echo $li . '<a class="sdl-ver-go" href="#' . esc_attr($m[1]) . '">' . esc_html($t) . ' <span aria-hidden="true">→</span></a></li>';
+        } else echo $li . esc_html($l) . '</li>';
     } ?></ul>
+    <?php if (count($lines) > $show) : ?>
+    <button type="button" class="sdl-ver-more" aria-expanded="false">pełna historia (starsze wpisy: <?php echo count($lines) - $show; ?>)</button>
+    <?php endif; ?>
   </div>
   <?php endif; ?>
 </div>
