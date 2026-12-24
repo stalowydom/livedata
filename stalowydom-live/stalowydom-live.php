@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.77.0
+Version: 1.78.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.77.0');
+define('SDL_VER', '1.78.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -37,6 +37,8 @@ add_action('rest_api_init', function () {
         },
     ]);
 });
+
+require_once __DIR__ . '/inc/privacy.php';
 
 /* ---------- instalacja ---------- */
 
@@ -3002,7 +3004,7 @@ add_action('wp_footer', function () {
 /* Chart.js + wtyczka dopasowująca wykresy do wąskich ekranów (bez tytułów osi, mniej podpisów, ciaśniejsza legenda) */
 function sdl_enqueue_chartjs() {
     if (wp_script_is('chartjs', 'enqueued')) return;
-    wp_enqueue_script('chartjs', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', [], '4.4.1', true);
+    wp_enqueue_script('chartjs', plugin_dir_url(__FILE__) . 'assets/vendor/chart.umd.min.js', [], '4.4.1', true);
     wp_add_inline_script('chartjs', <<<'SDLJS'
 Chart.register({id:'sdlMob',beforeInit:function(c){
   if(window.innerWidth>600)return;var o=c.config.options||{},s=o.scales||{};
