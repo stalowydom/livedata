@@ -132,6 +132,6 @@ add_action('template_redirect', function () {
 
 /* klauzula informacyjna pod formularzem kontaktowym */
 add_action('wpforms_display_submit_after', function () {
-    echo '<p class="sdl-rodo" style="margin:10px 0 0;font-size:13px;line-height:1.5;opacity:.85">Administratorem danych jest Krzysztof Skibicki. Dane z formularza służą do odpowiedzi na Twoją wiadomość. '
+    echo '<p class="sdl-rodo" style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#c9d1d9">Administratorem danych jest Krzysztof Skibicki. Dane z formularza służą do odpowiedzi na Twoją wiadomość. '
         . 'Szczegóły i Twoje prawa: <a href="/polityka-prywatnosci/">Polityka prywatności</a>.</p>';
 });
