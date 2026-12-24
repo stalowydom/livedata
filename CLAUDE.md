@@ -78,6 +78,8 @@ Historia:
 - `GET /sdl/v1/ga` (token `X-SDL-Token` albo administrator) – osoby/wizyty/wyświetlenia dziś, wczoraj, 7 i 28 dni, top 5 stron (7 dni), źródła ruchu (28 dni). Dane z raportów Site Kit (GA4 podłączone w Site Kit), zapytanie w imieniu właściciela modułu; pamięć podręczna 1 h, błędów nie zapamiętuje. W HA: pakiet `packages/sdl_ga.yaml` (czujniki `sensor.strona_*`), sekcja na panelu „Odwiedziny z QR”. GA4 liczy tylko osoby ze zgodą w banerze Complianz.
 
 ## Prywatność
+- Przed zgodą gość nie łączy się z obcymi serwerami (od 1.78.0, `inc/privacy.php`, filtr całej strony): filmy YouTube → miniatura z `uploads/sdl-cache` i odtwarzacz youtube-nocookie po kliknięciu, Google Fonts → kopia u nas, gtag.js dopiero po `cmplz_statistics=allow`, Chart.js z `assets/vendor`. Nowych zewnętrznych skryptów, czcionek ani osadzeń nie dodawać bez zgody w banerze; po zmianie sprawdzić żądania w przeglądarce. AdSense i Clarity wyłączone (24.12.2026).
+- Polityka (page_id 397): zmiana narzędzi, formularza lub terminów przechowywania = aktualizacja polityki.
 - Nie publikujemy nazw hostów, systemów ani szczegółów domowej sieci – ani na stronie, ani w tym repozytorium.
 - Nie zapisujemy w repozytorium tokenów, haseł, adresów IP ani danych kontaktowych.
 - Pompa CWU: tylko zużycie energii i liczba włączeń dziś (bez mocy chwilowej; wtyczka odrzuca moc przy zapisie).
