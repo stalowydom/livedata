@@ -815,7 +815,7 @@ add_shortcode('sdl_aquilo_bateria', function () {
 add_shortcode('sdl_aquilo_bateria_data', function () {
     $L = sdl_now_latest('aquilo');
     if (!isset($L['values']['battery'])) return '';
-    return esc_html('odczyt z ' . wp_date('d.m.Y, H:i', (int) $L['ts']));
+    return esc_html('odczyt z ' . wp_date('d.m.Y, H:i', (int) $L['ts'], sdl_tz()));
 });
 
 add_shortcode('sdl_dom', function ($atts) {
