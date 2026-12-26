@@ -312,3 +312,24 @@ a.sdl-kpi-link{display:block;cursor:pointer;transition:transform .15s,box-shadow
 .sdl-rot{bottom:78px;right:12px}
 }
 .sdl-legend.sdl-legend-temp{display:flex!important;flex-wrap:wrap;gap:6px 16px}.sdl-legend.sdl-legend-temp span{width:auto;height:auto;flex:0 1 auto;border-radius:0}
+/* wirtualny dom: logowanie i model */
+.sdl-wd-cta{text-align:center;margin:18px 0 22px}
+.sdl-wd-cta div{font-size:14px;color:#9aa5b1;margin-top:6px}
+.sdl-wd .sdl-wd-btn,.sdl-wd-cta .sdl-wd-btn{display:inline-block;background:#f97316;color:#111;font-weight:700;font-size:18px;line-height:1.4;border:0;border-radius:8px;padding:13px 26px;cursor:pointer;text-align:center}
+.sdl-wd{color:#e6ebf0;font-size:17px;line-height:1.6}
+.sdl-wd-split{margin-top:14px;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:18px;align-items:start}
+.sdl-wd-teaser{position:relative;border-radius:12px;overflow:hidden}
+.sdl-wd-teaser img{display:block;width:100%;height:auto;filter:blur(7px) brightness(.55);transform:scale(1.04)}
+.sdl-wd-teaser div{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:#fff;font-size:19px;font-weight:700}
+.sdl-wd-card{background:#242f3a;border-radius:12px;padding:24px}
+.sdl-wd-card label{display:block;font-size:15px;color:#c3ccd6;margin-bottom:4px}
+.sdl-wd-card input{display:block;box-sizing:border-box;width:100%;background:#1a222a;border:1px solid #4a5a6b;border-radius:8px;padding:12px 14px;color:#fff;font-size:17px;margin-bottom:14px}
+.sdl-wd-card input:focus{border-color:#f97316;outline:2px solid #f97316}
+.sdl-wd-card .sdl-wd-btn{display:block;width:100%}
+.sdl-wd-err{background:#4c1d1d;border:1px solid #f87171;border-radius:8px;padding:10px 14px;color:#fff;margin-bottom:14px}
+.sdl-wd .sdl-wd-note{font-size:14px;color:#9aa5b1;margin-top:14px;padding:0}
+.sdl-wd-bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:15px;color:#c3ccd6}
+.sdl-wd-bar form{margin:0}
+.sdl-wd .sdl-wd-link{background:none;border:0;padding:6px 0;color:#c3ccd6;text-decoration:underline;font-size:15px;cursor:pointer}
+.sdl-wd-view{display:block;width:100%;height:80vh;min-height:480px;border:0;border-radius:12px;background:#242f3a}
+@media(max-width:760px){.sdl-wd-split{grid-template-columns:1fr}.sdl-wd-view{height:72vh}}
