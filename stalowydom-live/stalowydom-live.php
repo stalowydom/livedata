@@ -1403,7 +1403,7 @@ add_shortcode('sdl_prad', function () {
         ['paź', 'październik', 716, 1.03], ['lis', 'listopad', 1045, 1.01],
     ];
     /* szacunek za miesiąc bez faktury: skrót, nazwa, ostatni dzień, kWh z sieci (po korekcie), kWh pompy */
-    $est = ['gru', 'grudzień', '20.12', 786, 420];
+    $est = ['gru', 'grudzień', '25.12', 960, 483];
     $est_n = $est[1] . ' (1–' . $est[2] . ', szacunek)';
     /* okresy z faktur: [okres, kWh, dni, opis, kolor] – kWh = różnica odczytów licznika (pobór z sieci) */
     $okresy = [
@@ -1419,7 +1419,7 @@ add_shortcode('sdl_prad', function () {
     $maxo = max(array_column($okresy, 1));
     ob_start(); ?>
 <div class="sdl-wrap sdl-bilans sdl-prad">
-  <p class="sdl-bil-lead">Ile energii dom pobiera z sieci i ile kosztuje 1&nbsp;kWh. Dane z faktur i odczytów licznika, nie z szacunków. Duża fotowoltaika (9,7&nbsp;kWp) z magazynem energii jeszcze nie działa, a mała instalacja 0,32&nbsp;kW pokrywa tylko drobną część, więc pobór z sieci to <b>prawie całe zużycie domu</b> – punkt odniesienia „przed PV”.</p>
+  <p class="sdl-bil-lead">Ile energii dom pobiera z sieci i ile kosztuje 1&nbsp;kWh. Dane z faktur i odczytów licznika, nie z szacunków (wyjątek: grudzień, który jeszcze trwa). Duża fotowoltaika (9,7&nbsp;kWp) z magazynem energii jeszcze nie działa, a mała instalacja 0,32&nbsp;kW pokrywa tylko drobną część, więc pobór z sieci to <b>prawie całe zużycie domu</b> – punkt odniesienia „przed PV”.</p>
   <div class="sdl-kpis">
     <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Od 1 stycznia 2026</div><div class="sdl-kpi-val"><?php echo $f($tot); ?> <small>kWh</small></div><div class="sdl-kpi-sub">do 30 listopada (bez grudnia, który jeszcze trwa), w tym 607 kWh z 1–12 stycznia</div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Średnia cena od 13.01</div><div class="sdl-kpi-val"><?php echo $f($avg, 2); ?> <small>zł/kWh</small></div><div class="sdl-kpi-sub">brutto, wszystko wliczone (nowa taryfa)</div></div>
