@@ -21,6 +21,8 @@ Wtyczka WordPress `stalowydom-live` dla stalowydom.com (dane z Home Assistant na
 - Znalezione literówki na stronach poprawiamy od razu, bez pytania (z podbiciem wersji podstrony urządzenia). Treść merytoryczną zmieniamy tylko po uzgodnieniu.
 - Adres e-mail na stronach podajemy tylko przez `[sdl_email u="…" d="…"]` (zakodowany przed robotami), nigdy zwykłym tekstem.
 
+- `inc/security.php` (od 1.80.0): XML-RPC wyłączony, publiczna nazwa autora to „StalowyDOM”, archiwa autora przekierowane na stronę główną. Hasła aplikacji i REST działają bez zmian.
+
 ## Wersjonowanie podstron (obowiązkowe)
 Każda podstrona oprócz /kontakt/ (i strony głównej) ma blok wersji. Każda zmiana treści lub wyglądu podstrony (np. /heiko/, /projekt/, /sprzet/) wymaga aktualizacji shortcode'u na tej stronie:
 
