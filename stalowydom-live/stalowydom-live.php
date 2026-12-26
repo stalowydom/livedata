@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.80.0
+Version: 1.80.1
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.80.0');
+define('SDL_VER', '1.80.1');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -815,7 +815,7 @@ add_shortcode('sdl_aquilo_bateria', function () {
 add_shortcode('sdl_aquilo_bateria_data', function () {
     $L = sdl_now_latest('aquilo');
     if (!isset($L['values']['battery'])) return '';
-    return esc_html('odczyt z ' . wp_date('d.m.Y, H:i', (int) $L['ts']));
+    return esc_html('odczyt z ' . wp_date('d.m.Y, H:i', (int) $L['ts'], sdl_tz()));
 });
 
 add_shortcode('sdl_dom', function ($atts) {
