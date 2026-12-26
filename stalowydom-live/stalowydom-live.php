@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.78.2
+Version: 1.78.4
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.78.2');
+define('SDL_VER', '1.78.4');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -77,6 +77,21 @@ function sdl_tz() {
 function sdl_offset() {
     return sdl_tz()->getOffset(new DateTime('now', new DateTimeZone('UTC')));
 }
+
+/* Czas lokalny odczytu w SQL – z właściwym przesunięciem dla daty odczytu (czas letni / zimowy),
+   a nie dzisiejszym. */
+function sdl_local_sql() {
+    $tr = sdl_tz()->getTransitions(time() - 800 * 86400, time() + 86400);
+    $w = '';
+    for ($i = count($tr) - 1; $i > 0; $i--) $w .= " WHEN ts >= '" . gmdate('Y-m-d H:i:s', $tr[$i]['ts']) . "' THEN " . (int) $tr[$i]['offset'];
+    $off = $w === '' ? (string) (int) $tr[0]['offset'] : "(CASE$w ELSE " . (int) $tr[0]['offset'] . ' END)';
+    return "DATE_ADD(ts, INTERVAL $off SECOND)";
+}
+
+/* Liczniki „od północy” (starty, czas pracy): odczyt z pierwszych minut doby potrafi mieć jeszcze
+   stan z poprzedniej doby (wysyłka o 00:00 przed wyzerowaniem w HA), więc go pomijamy przy szukaniu
+   najwyższego stanu w dobie. */
+const SDL_RESET_GRACE = '00:04:00';
 
 function sdl_key_ok($s) { return is_string($s) && preg_match('/^[a-z0-9_]{1,32}$/', $s); }
 
@@ -262,16 +277,16 @@ function sdl_latest(WP_REST_Request $r) {
             $out[$k] = $v !== null ? round((float) $v, $m === 'energy_standby' ? 4 : 2) : null;
         }
         /* liczba startów wczoraj = najwyższy stan dziennego licznika 'starts' z poprzedniej doby */
+        $local = sdl_local_sql();
+        $yday = "DATE($local) = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL %d SECOND)) - INTERVAL 1 DAY AND TIME($local) >= '" . SDL_RESET_GRACE . "'";
         $y = $wpdb->get_var($wpdb->prepare(
-            "SELECT MAX(value) FROM $t WHERE device=%s AND metric='starts'
-             AND DATE(DATE_ADD(ts, INTERVAL %d SECOND)) = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL %d SECOND)) - INTERVAL 1 DAY",
-            $device, $off, $off));
+            "SELECT MAX(value) FROM $t WHERE device=%s AND metric='starts' AND ts >= UTC_TIMESTAMP() - INTERVAL 3 DAY AND $yday",
+            $device, $off));
         $out['starts_yday'] = $y !== null ? (int) round((float) $y) : null;
         foreach (['starts_co', 'starts_cwu'] as $mm) {
             $yy = $wpdb->get_var($wpdb->prepare(
-                "SELECT MAX(value) FROM $t WHERE device=%s AND metric=%s
-                 AND DATE(DATE_ADD(ts, INTERVAL %d SECOND)) = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL %d SECOND)) - INTERVAL 1 DAY",
-                $device, $mm, $off, $off));
+                "SELECT MAX(value) FROM $t WHERE device=%s AND metric=%s AND ts >= UTC_TIMESTAMP() - INTERVAL 3 DAY AND $yday",
+                $device, $mm, $off));
             $out[$mm . '_yday'] = $yy !== null ? (int) round((float) $yy) : null;
         }
         if ($device === 'heiko') { $out = array_merge($out, sdl_heiko_totals()); $out['trend'] = sdl_heiko_trend($out); }
@@ -334,18 +349,19 @@ function sdl_daily(WP_REST_Request $r) {
    Źródła: bieżące odczyty (energy_total – przyrost w dobie, starts i run_h – największy stan licznika w dobie)
    oraz jednorazowo zaimportowane z historii HA wartości dobowe (kwh_day, starts_day, run_day), które mają pierwszeństwo. */
 function sdl_heiko_days($since) {
-    return sdl_cached("heiko_days3|$since", function () use ($since) {
+    return sdl_cached("heiko_days4|$since", function () use ($since) {
         global $wpdb;
-        $t = sdl_table(); $off = sdl_offset();
-        $q = function ($metric, $expr, $dev = 'heiko') use ($wpdb, $t, $off, $since) {
+        $t = sdl_table(); $local = sdl_local_sql();
+        $q = function ($metric, $expr, $dev = 'heiko', $daily = false) use ($wpdb, $t, $local, $since) {
+            $skip = $daily ? " AND TIME($local) >= '" . SDL_RESET_GRACE . "'" : '';
             $rows = $wpdb->get_results($wpdb->prepare(
-                "SELECT DATE(DATE_ADD(ts, INTERVAL %d SECOND)) AS d, $expr AS v FROM $t
-                 WHERE device=%s AND metric=%s AND ts >= %s - INTERVAL 1 DAY GROUP BY d", $off, $dev, $metric, $since));
+                "SELECT DATE($local) AS d, $expr AS v FROM $t
+                 WHERE device=%s AND metric=%s AND ts >= %s - INTERVAL 1 DAY$skip GROUP BY d", $dev, $metric, $since));
             $o = [];
             foreach ($rows as $r) if ($r->d >= $since && $r->v !== null) $o[$r->d] = (float) $r->v;
             return $o;
         };
-        $live = ['kwh' => $q('energy_total', 'MAX(value) - MIN(value)'), 'starts' => $q('starts', 'MAX(value)'), 'run' => $q('run_h', 'MAX(value)'), 'tout' => $q('outdoor', 'AVG(value)'), 'mat' => $q('zawor_temp', 'AVG(value)', 'maty')];
+        $live = ['kwh' => $q('energy_total', 'MAX(value) - MIN(value)'), 'starts' => $q('starts', 'MAX(value)', 'heiko', true), 'run' => $q('run_h', 'MAX(value)', 'heiko', true), 'tout' => $q('outdoor', 'AVG(value)'), 'mat' => $q('zawor_temp', 'AVG(value)', 'maty')];
         $imp  = ['kwh' => $q('kwh_day', 'MAX(value)'), 'starts' => $q('starts_day', 'MAX(value)'), 'run' => $q('run_day', 'MAX(value)'), 'tout' => $q('tout_day', 'MAX(value)'), 'mat' => $q('mat_day', 'MAX(value)')];
         $days = [];
         foreach (['kwh', 'starts', 'run', 'tout', 'mat'] as $k) {
