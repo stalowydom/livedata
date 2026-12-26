@@ -30,6 +30,7 @@ Każda podstrona oprócz /kontakt/ (i strony głównej) ma blok wersji. Każda z
     1.0 – pierwsza publikacja …[/sdl_wersja]
 
 - Podbij `v`, ustaw `data`, dopisz nową linię NA GÓRZE listy (najnowsza pierwsza).
+- Okienko „Co nowego” pokazuje 5 najnowszych linii, resztę odsłania przycisk „pełna historia” (od 1.77.1) – w shortcode zostawiamy całą historię.
 - Linia może (i powinna, gdy zmiana dotyczy konkretnego fragmentu) kończyć się kotwicą ` #id` – w okienku „Co nowego” staje się linkiem, który otwiera zwinięty rozdział i przewija do fragmentu (sdl-ver.js, `window.sdlGoTo`). Nowym fragmentom nadawaj `id`. Gdy elementu o takim id nie ma, link trafia w nagłówek (h1–h4), którego tekst zamieniony na „slug” (małe litery, bez polskich znaków, myślniki) zaczyna się od kotwicy – np. ` #ile-dal-murek`, ` #pompa-ciepla-15-kw` (działa też dla nagłówków z Divi, np. kafelki na /sprzet/).
 - Mała zmiana (literówka, zdjęcie) → x.Y+1; duża (nowa sekcja, nowy wykres) → X+1.0.
 - Zmiana wtyczki, która widocznie zmienia podstronę (np. nowy wykres), też liczy się jako zmiana tej podstrony.
