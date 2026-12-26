@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.80.0
+Version: 1.82.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.80.0');
+define('SDL_VER', '1.82.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -1389,6 +1389,8 @@ function sdl_yt($id, $sec, $label = 'zobacz w filmie') {
 
 /* ---------- [sdl_prad] – prąd z sieci: pobór z faktur i średnia cena za kWh (dane wpisane ręcznie z faktur i odczytów licznika) ----------
    Aktualizować co miesiąc po fakturze: dopisać miesiąc do $m (kWh pobrane z sieci wg licznika, średnia cena brutto = faktura ÷ kWh po bilansowaniu).
+   Miesiąc w trakcie można dodać jako szacunek w $est (z licznika w rozdzielnicy × 1,037, bo względem ENEA zaniża ok. 3,7% – sprawdzone na październiku i listopadzie 2026);
+   nie wchodzi do sum. Po fakturze przenieść go do $m i $gm i wyczyścić $est.
    Nie publikujemy kwot z faktur, tylko kWh i średnią cenę. PV 9,7 kWp i magazyn jeszcze nie działają (stan 08.12.2026) – gdy ruszą, dopisać porównanie. */
 add_shortcode('sdl_prad', function () {
     wp_enqueue_style('sdl', SDL_URL . 'assets/sdl.css', [], SDL_VER);
@@ -1400,6 +1402,9 @@ add_shortcode('sdl_prad', function () {
         ['lip', 'lipiec', 502, 1.08], ['sie', 'sierpień', 566, 1.07], ['wrz', 'wrzesień', 582, 1.07],
         ['paź', 'październik', 716, 1.03], ['lis', 'listopad', 1045, 1.01],
     ];
+    /* szacunek za miesiąc bez faktury: skrót, nazwa, ostatni dzień, kWh z sieci (po korekcie), kWh pompy */
+    $est = ['gru', 'grudzień', '20.12', 786, 420];
+    $est_n = $est[1] . ' (1–' . $est[2] . ', szacunek)';
     /* okresy z faktur: [okres, kWh, dni, opis, kolor] – kWh = różnica odczytów licznika (pobór z sieci) */
     $okresy = [
         ['04.2023–12.2024', 4463, 641, 'budowa i rozruch instalacji', '#64748b'],
@@ -1408,22 +1413,24 @@ add_shortcode('sdl_prad', function () {
     ];
     $tot = 0; $maxk = 0; $maxn = '';
     foreach ($m as $r) { $tot += $r[2]; if ($r[2] > $maxk) { $maxk = $r[2]; $maxn = $r[1]; } }
+    /* na wykresach i w tabelach szacunek stoi po pełnych miesiącach; brak ceny = null */
+    $mw = $m; $mw[] = [$est[0], $est_n, $est[3], null];
     $avg = 1.04;
     $maxo = max(array_column($okresy, 1));
     ob_start(); ?>
 <div class="sdl-wrap sdl-bilans sdl-prad">
   <p class="sdl-bil-lead">Ile energii dom pobiera z sieci i ile kosztuje 1&nbsp;kWh. Dane z faktur i odczytów licznika, nie z szacunków. Duża fotowoltaika (9,7&nbsp;kWp) z magazynem energii jeszcze nie działa, a mała instalacja 0,32&nbsp;kW pokrywa tylko drobną część, więc pobór z sieci to <b>prawie całe zużycie domu</b> – punkt odniesienia „przed PV”.</p>
   <div class="sdl-kpis">
-    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Od 1 stycznia 2026</div><div class="sdl-kpi-val"><?php echo $f($tot); ?> <small>kWh</small></div><div class="sdl-kpi-sub">do 30 listopada, w tym 607 kWh z 1–12 stycznia</div></div>
+    <div class="sdl-kpi" style="border-top-color:#3b82f6"><div class="sdl-kpi-label">Od 1 stycznia 2026</div><div class="sdl-kpi-val"><?php echo $f($tot); ?> <small>kWh</small></div><div class="sdl-kpi-sub">do 30 listopada (bez grudnia, który jeszcze trwa), w tym 607 kWh z 1–12 stycznia</div></div>
     <div class="sdl-kpi"><div class="sdl-kpi-label">Średnia cena od 13.01</div><div class="sdl-kpi-val"><?php echo $f($avg, 2); ?> <small>zł/kWh</small></div><div class="sdl-kpi-sub">brutto, wszystko wliczone (nowa taryfa)</div></div>
     <div class="sdl-kpi" style="border-top-color:#ef4444"><div class="sdl-kpi-label">Najwięcej w miesiącu</div><div class="sdl-kpi-val"><?php echo $f($maxk); ?> <small>kWh</small></div><div class="sdl-kpi-sub"><?php echo esc_html($maxn); ?> 2026</div></div>
   </div>
 
   <h3 class="sdl-bil-h" id="pobor-2026">Pobór z sieci w 2026</h3>
   <div class="sdl-card">
-    <div class="sdl-legend"><span><b style="color:#3b82f6">▮</b> kWh z sieci (lewa oś)</span><span><b style="color:#f97316">●</b> średnia cena zł/kWh brutto (prawa oś)</span></div>
+    <div class="sdl-legend"><span><b style="color:#3b82f6">▮</b> kWh z sieci (lewa oś)</span><span><b style="color:#93b4e3">▨</b> szacunek, miesiąc w trakcie</span><span><b style="color:#f97316">●</b> średnia cena zł/kWh brutto (prawa oś)</span></div>
     <?php
-    $W = 860; $H = 330; $L = 50; $R = 54; $T = 30; $B = 40; $mx = 1600; $n = count($m); $bw = ($W - $L - $R) / $n;
+    $W = 860; $H = 330; $L = 50; $R = 54; $T = 30; $B = 40; $mx = 1600; $n = count($mw); $bw = ($W - $L - $R) / $n;
     $svg = ''; $pts = ''; $dots = '';
     foreach ([0, 400, 800, 1200, 1600] as $g) {
         $y = $H - $B - ($H - $B - $T) * $g / $mx;
@@ -1433,23 +1440,26 @@ add_shortcode('sdl_prad', function () {
         $py = $T + ($H - $B - $T) * (1 - ($v - 0.9) / 0.25);
         $svg .= '<text x="' . ($W - $R + 8) . '" y="' . round($py + 4) . '" class="sdl-ts" style="fill:#f97316">' . number_format($v, 2, ',', '') . '</text>';
     }
-    foreach ($m as $i => $r) {
+    $hatch = function ($id, $c) { return '<defs><pattern id="' . $id . '" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="' . $c . '" fill-opacity=".35"/><rect width="3" height="8" fill="' . $c . '"/></pattern></defs>'; };
+    $svg .= $hatch('sdl-est-a', '#5b8fd6');
+    foreach ($mw as $i => $r) {
         $x = $L + $i * $bw + $bw * .18; $h = ($H - $B - $T) * $r[2] / $mx; $y = $H - $B - $h; $cx = $x + $bw * .32;
-        $svg .= '<rect x="' . round($x) . '" y="' . round($y) . '" width="' . round($bw * .64) . '" height="' . round($h) . '" rx="4" fill="' . ($r[2] >= 800 ? '#3b82f6' : '#5b8fd6') . '"/>'
+        $svg .= '<rect x="' . round($x) . '" y="' . round($y) . '" width="' . round($bw * .64) . '" height="' . round($h) . '" rx="4" fill="' . ($r[3] === null ? 'url(#sdl-est-a)" stroke="#93b4e3" stroke-dasharray="4 3' : ($r[2] >= 800 ? '#3b82f6' : '#5b8fd6')) . '"/>'
             . '<text x="' . round($cx) . '" y="' . ($H - $B - 10) . '" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' . $r[2] . '</text>'
             . '<text x="' . round($cx) . '" y="' . ($H - $B + 18) . '" text-anchor="middle" class="sdl-ts">' . esc_html($r[0]) . '</text>';
+        if ($r[3] === null) continue;
         $py = $T + ($H - $B - $T) * (1 - ($r[3] - 0.9) / 0.25);
         $pts .= round($cx) . ',' . round($py) . ' ';
         $dots .= '<circle cx="' . round($cx) . '" cy="' . round($py) . '" r="4" fill="#f97316"/>';
     }
     ?>
     <div class="sdl-prad-scroll"><svg viewBox="0 0 <?php echo $W; ?> <?php echo $H; ?>" role="img" aria-label="Wykres słupkowy poboru energii z sieci w kolejnych miesiącach 2026 i linia średniej ceny za kWh, dane w tabeli poniżej"><?php echo $svg; ?><polyline points="<?php echo trim($pts); ?>" fill="none" stroke="#f97316" stroke-width="2.5"/><?php echo $dots; ?></svg></div>
-    <p class="sdl-note">Styczeń pokazuje cały miesiąc (1 582 kWh, w tym 607 kWh z 1–12.01 po starej umowie); średnia cena dotyczy tylko okresu od 13.01. Latem cena za kWh jest wyższa o kilka groszy: stałe opłaty (ok. 42 zł brutto miesięcznie) rozkładają się na mniej kilowatogodzin.</p>
+    <p class="sdl-note">Styczeń pokazuje cały miesiąc (1 582 kWh, w tym 607 kWh z 1–12.01 po starej umowie); średnia cena dotyczy tylko okresu od 13.01. Grudzień to na razie szacunek z licznika w rozdzielnicy, poprawiony o jego stałą różnicę wobec licznika ENEA (ok. 3,7%); cena i ostateczna liczba będą po fakturze. Latem cena za kWh jest wyższa o kilka groszy: stałe opłaty (ok. 42 zł brutto miesięcznie) rozkładają się na mniej kilowatogodzin.</p>
   </div>
   <div class="sdl-table-wrap"><table class="sdl-table">
     <thead><tr><th scope="col">Miesiąc 2026</th><th scope="col">kWh z sieci</th><th scope="col">Średnia cena, zł/kWh brutto</th></tr></thead>
     <tbody>
-    <?php foreach ($m as $r) : ?><tr><td><?php echo esc_html($r[1]); ?></td><td><b><?php echo $f($r[2]); ?></b></td><td><?php echo $f($r[3], 2); ?></td></tr><?php endforeach; ?>
+    <?php foreach ($mw as $r) : ?><tr><td><?php echo esc_html($r[1]); ?></td><td><b><?php echo $f($r[2]); ?></b></td><td><?php echo $r[3] === null ? 'po fakturze' : $f($r[3], 2); ?></td></tr><?php endforeach; ?>
     </tbody>
   </table></div>
   <p class="sdl-note">Średnia cena = kwota faktury brutto ÷ rozliczone kWh (energia, dystrybucja i opłaty stałe razem).</p>
@@ -1476,39 +1486,43 @@ add_shortcode('sdl_prad', function () {
   $gs = 0; $gp = 0;
   foreach ($gm as $r) { $gs += $r[2]; $gp += $r[3]; }
   $gr = $gs - $gp; $gpd = $gr / 334;
-  $W2 = 860; $H2 = 330; $L2 = 50; $R2 = 20; $T2 = 34; $B2 = 40; $mx2 = 1600; $bw2 = ($W2 - $L2 - $R2) / count($gm);
+  $W2 = 860; $H2 = 330; $L2 = 50; $R2 = 20; $T2 = 34; $B2 = 40; $mx2 = 1600; $gw = $gm; $gw[] = [$est[0], $est_n, $est[3], $est[4]];
+  $bw2 = ($W2 - $L2 - $R2) / count($gw);
   $svg2 = '';
   foreach ([0, 400, 800, 1200, 1600] as $g) {
       $y = $H2 - $B2 - ($H2 - $B2 - $T2) * $g / $mx2;
       $svg2 .= '<line x1="' . $L2 . '" x2="' . ($W2 - $R2) . '" y1="' . round($y) . '" y2="' . round($y) . '" stroke="#334150"/><text x="' . ($L2 - 8) . '" y="' . round($y + 4) . '" text-anchor="end" class="sdl-ts">' . $g . '</text>';
   }
-  foreach ($gm as $i => $r) {
+  $svg2 .= $hatch('sdl-est-p', '#3b82f6') . $hatch('sdl-est-r', '#64748b');
+  foreach ($gw as $i => $r) {
+      $e = $i >= count($gm);
       $x = $L2 + $i * $bw2 + $bw2 * .18; $w = $bw2 * .64; $ph = ($H2 - $B2 - $T2) * $r[3] / $mx2; $rh = ($H2 - $B2 - $T2) * ($r[2] - $r[3]) / $mx2;
       $y0 = $H2 - $B2; $cx = $x + $w / 2;
-      $svg2 .= '<rect x="' . round($x) . '" y="' . round($y0 - $ph) . '" width="' . round($w) . '" height="' . round($ph) . '" fill="#3b82f6"/>'
-          . '<rect x="' . round($x) . '" y="' . round($y0 - $ph - $rh) . '" width="' . round($w) . '" height="' . round($rh) . '" rx="3" fill="#64748b"/>'
+      $svg2 .= '<rect x="' . round($x) . '" y="' . round($y0 - $ph) . '" width="' . round($w) . '" height="' . round($ph) . '" fill="' . ($e ? 'url(#sdl-est-p)' : '#3b82f6') . '"/>'
+          . '<rect x="' . round($x) . '" y="' . round($y0 - $ph - $rh) . '" width="' . round($w) . '" height="' . round($rh) . '" rx="3" fill="' . ($e ? 'url(#sdl-est-r)' : '#64748b') . '"/>'
           . '<text x="' . round($cx) . '" y="' . round($y0 - $ph - $rh - 8) . '" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' . round(100 * $r[3] / $r[2]) . '%</text>'
           . '<text x="' . round($cx) . '" y="' . ($H2 - $B2 + 18) . '" text-anchor="middle" class="sdl-ts">' . esc_html($r[0]) . '</text>';
   }
   ?>
-  <p>W 2026 roku pompa ciepła (ogrzewanie i ciepła woda) zużyła <b><?php echo $f($gp); ?> kWh, czyli <?php echo round(100 * $gp / $gs); ?>%</b> poboru z sieci. Pozostałe <b><?php echo $f($gr); ?> kWh (<?php echo round(100 * $gr / $gs); ?>%)</b> poszło na resztę domu i to jest wartość prawie stała: około <?php echo $f($gpd, 1); ?> kWh na dobę przez cały rok, także latem, gdy pompa prawie stoi. W lipcu i sierpniu pompa to 14–16% poboru, a zimą jej udział rośnie do 56–67%.</p>
+  <p>Od stycznia do listopada 2026 pompa ciepła (ogrzewanie i ciepła woda) zużyła <b><?php echo $f($gp); ?> kWh, czyli <?php echo round(100 * $gp / $gs); ?>%</b> poboru z sieci. Pozostałe <b><?php echo $f($gr); ?> kWh (<?php echo round(100 * $gr / $gs); ?>%)</b> poszło na resztę domu i to jest wartość prawie stała: około <?php echo $f($gpd, 1); ?> kWh na dobę przez cały rok, także latem, gdy pompa prawie stoi. W lipcu i sierpniu pompa to 14–16% poboru, a zimą jej udział rośnie do 56–67%.</p>
   <div class="sdl-card">
-    <div class="sdl-legend"><span><b style="color:#3b82f6">▮</b> pompa ciepła</span><span><b style="color:#64748b">▮</b> reszta domu</span><span>liczba nad słupkiem = udział pompy</span></div>
+    <div class="sdl-legend"><span><b style="color:#3b82f6">▮</b> pompa ciepła</span><span><b style="color:#64748b">▮</b> reszta domu</span><span>liczba nad słupkiem = udział pompy</span><span>kreskowane = szacunek</span></div>
     <div class="sdl-prad-scroll"><svg viewBox="0 0 <?php echo $W2; ?> <?php echo $H2; ?>" role="img" aria-label="Wykres słupkowy skumulowany: pobór z sieci w 2026 podzielony na pompę ciepła i resztę domu, dane w tabeli poniżej"><?php echo $svg2; ?></svg></div>
   </div>
   <div class="sdl-table-wrap"><table class="sdl-table">
     <thead><tr><th scope="col">Miesiąc 2026</th><th scope="col">Z sieci, kWh</th><th scope="col">Pompa ciepła, kWh</th><th scope="col">Udział pompy</th><th scope="col">Reszta domu, kWh</th></tr></thead>
     <tbody>
     <?php foreach ($gm as $r) : ?><tr><td><?php echo esc_html($r[1]); ?></td><td><?php echo $f($r[2]); ?></td><td><?php echo $f($r[3]); ?></td><td><?php echo round(100 * $r[3] / $r[2]); ?>%</td><td><?php echo $f($r[2] - $r[3]); ?></td></tr><?php endforeach; ?>
-    <tr><td><b>razem</b></td><td><b><?php echo $f($gs); ?></b></td><td><b><?php echo $f($gp); ?></b></td><td><b><?php echo round(100 * $gp / $gs); ?>%</b></td><td><b><?php echo $f($gr); ?></b></td></tr>
+    <?php $r = end($gw); ?><tr><td><?php echo esc_html($r[1]); ?></td><td><?php echo $f($r[2]); ?></td><td><?php echo $f($r[3]); ?></td><td><?php echo round(100 * $r[3] / $r[2]); ?>%</td><td><?php echo $f($r[2] - $r[3]); ?></td></tr>
+    <tr><td><b>razem styczeń–listopad</b></td><td><b><?php echo $f($gs); ?></b></td><td><b><?php echo $f($gp); ?></b></td><td><b><?php echo round(100 * $gp / $gs); ?>%</b></td><td><b><?php echo $f($gr); ?></b></td></tr>
     </tbody>
   </table></div>
-  <p class="sdl-note">Pobór z sieci z faktur (styczeń cały, razem z 1–12.01), pompa z licznika pompy ciepła, reszta domu to różnica.</p>
+  <p class="sdl-note">Pobór z sieci z faktur (styczeń cały, razem z 1–12.01), pompa z licznika pompy ciepła, reszta domu to różnica. Grudzień: pobór to szacunek z licznika w rozdzielnicy i nie wchodzi do sumy.</p>
   <p><b>Co jest w tej reszcie.</b> Z pomiarów w Home Assistant wiemy, że rekuperator bierze ok. 1,6 kWh na dobę, serwer domowy pracujący całą dobę ok. 2 kWh na dobę (ok. 85–90 W), a Starlink ok. 0,4 kWh na dobę (ok. 17 W, pomiar mamy od grudnia). Do tego komputery, drukarka 3D i gniazdka z pomiarem: razem poza pompą latem ok. 6 kWh na dobę zmierzonych. Pozostałe ok. 8–9 kWh na dobę to odbiorniki bez pomiaru: kuchnia, pralka, zmywarka, czajnik, ładowarki i oświetlenie. Światła jeszcze nie mierzymy: w domu jest ok. 25 żarówek i lamp, a docelowo ma ich być ok. 40, więc to zużycie będzie rosło.</p>
   <p><b>Co z tego wynika, a co nie.</b> Duża część rachunku nie ma związku z ogrzewaniem, więc samo porównanie sum rocznych z okresem na grzałkach nie mówi, czy pompa się opłaca. Do tego trzeba porównać same kWh ogrzewania przy podobnej pogodzie, i to właśnie robimy na stronie pompy ciepła (kWh na stopień i COP). Zanim to się uda, nie twierdzimy ani że pompa się opłaca, ani że nie: pokazujemy dane takie, jakie są.</p>
 
   <div class="sdl-prad-soon"><b>Wkrótce: fotowoltaika 9,7 kWp i magazyn energii 20 kWh</b><br>Gdy instalacja ruszy, dołożymy tu, ile z tego poboru zniknie.</div>
-  <?php echo sdl_sr_block('<p>Pobór energii z sieci (prawie całe zużycie domu, bez dużej fotowoltaiki): od 1.01 do 30.11.2026 ' . $f($tot) . ' kWh, średnia cena od 13.01 ' . $f($avg, 2) . ' zł/kWh brutto. Miesiące 2026 (kWh): ' . esc_html(implode(', ', array_map(function ($r) { return $r[1] . ' ' . $r[2]; }, $m))) . '. Okresy: ' . esc_html(implode('; ', array_map(function ($o) use ($f) { return $o[0] . ' ' . $f($o[1]) . ' kWh, ' . $f($o[1] / $o[2], 1) . ' kWh na dobę (' . $o[3] . ')'; }, $okresy))) . '.</p>'); ?>
+  <?php echo sdl_sr_block('<p>Pobór energii z sieci (prawie całe zużycie domu, bez dużej fotowoltaiki): od 1.01 do 30.11.2026 ' . $f($tot) . ' kWh, średnia cena od 13.01 ' . $f($avg, 2) . ' zł/kWh brutto. Miesiące 2026 (kWh): ' . esc_html(implode(', ', array_map(function ($r) { return $r[1] . ' ' . $r[2]; }, $m))) . '. ' . esc_html(ucfirst($est_n)) . ': ' . $f($est[3]) . ' kWh, w tym pompa ciepła ' . $f($est[4]) . ' kWh. Okresy: ' . esc_html(implode('; ', array_map(function ($o) use ($f) { return $o[0] . ' ' . $f($o[1]) . ' kWh, ' . $f($o[1] / $o[2], 1) . ' kWh na dobę (' . $o[3] . ')'; }, $okresy))) . '.</p>'); ?>
 </div>
 <?php
     return ob_get_clean();
