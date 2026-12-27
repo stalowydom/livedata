@@ -46,6 +46,7 @@ Historia:
 - Dom na żywo (/live/, page_id 383, shortcode [sdl_dom]) – 1.0–1.8 z 22.11.2026, 1.9–1.15 z 23–24.11.2026; 1.16 z 27.11.2026 (kafelek Heiko: tryb teraz, częstotliwość sprężarki, harmonogram); 1.17 z 27.11.2026 (kafelek reQnet prowadzi do /reqnet/); 1.18 z 27.11.2026 (kafelek mat prowadzi do /maty-kapilarne/); 1.19 z 28.11.2026 (kafelek mat: „Bufor przy wężownicy”, strata wężownicy liczona od czujnika CO); 1.20 z 29.11.2026 (linki w historii zmian); 1.21 z 30.11.2026 (kafelek mat: zasilanie i powrót z mat w jednym wierszu). Link z kafelka „Dashboard Live” na stronie głównej.
 
 ## Agenci AI i SEO
+- Mapa witryny (Rank Math, `/sitemap_index.xml`) jest generowana bez pamięci podręcznej (od 1.83.3; zapisana kopia utknęła na 24.11.2026). Nowe strony trafiają do niej same, o ile nie mają noindex (/wirtualny-dom/ jest wyłączony celowo).
 - Strona ma być przyjazna agentom AI bez zmian wyglądu: `lang="pl-PL"`, dane live wpisane w HTML po stronie serwera, ukryty wizualnie blok „Dane w formie tekstu” (`.sdl-sr`), Dataset JSON-LD, `/llms.txt` generowany przez wtyczkę.
 - Każdy obrazek ma ALT (w module Divi i w bibliotece mediów); każda strona ma jeden H1 i opis Rank Math (`POST /sdl/v1/meta/<id>`).
 - Nowe urządzenie lub strona = dopisać je do `/llms.txt` i do podsumowania tekstowego.
