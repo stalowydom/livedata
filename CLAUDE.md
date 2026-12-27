@@ -80,6 +80,7 @@ Historia:
 - Goście to konta we wtyczce (nie użytkownicy WordPressa); przydziela i odbiera je właściciel w wp-admin → „Wirtualny dom”.
 - Pliki modelu NIE trafiają do tego (publicznego) repozytorium ani do paczki wtyczki. Leżą na serwerze w katalogu o losowej nazwie, wydawane tylko po zalogowaniu. Nowa wersja: zip przez panel albo `POST /wp-json/sdl/v1/wirtualny/model` (pole `paczka`, administrator) – bez wydawania wtyczki, tylko na życzenie właściciela.
 - Paczkę przygotowuje skrypt z prywatnego repozytorium notatek (`wirtualny-dom/przygotuj_model.py`): usuwa dane, których nie publikujemy, i dokłada biblioteki oraz fonty. Surowych plików modelu nie wgrywać.
+- Plików wydawanych przez PHP nie opisywać nagłówkiem `Content-Length` – hosting je kompresuje i przeglądarka dostaje „ucięty” plik (naprawione w 1.83.1; strona /wirtualny-dom/ 1.1).
 
 ## Kod QR
 - Kody QR wskazują na `https://stalowydom.com/qr` (lub `/qr/<nazwa>` dla osobnych kodów, np. ulotka, baner) – nasza domena, więc kod nie wygasa. Wtyczka liczy skany (łącznie, osoby, dziś), przekierowuje na stronę główną z `utm_source=qr&utm_medium=<nazwa>`.

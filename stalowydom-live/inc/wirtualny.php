@@ -234,13 +234,16 @@ add_action('init', function () {
         status_header(404); exit('Nie ma takiego pliku.');
     }
     /* przeglądarka może trzymać kopię, ale za każdym razem pyta serwer – a ten sprawdza sesję */
-    $etag = '"' . md5($file . filemtime($file) . filesize($file)) . '"';
+    $etag = '"' . md5($file . filemtime($file) . filesize($file) . SDL_VER) . '"';
     header('Cache-Control: private, no-cache');
     header('ETag: ' . $etag);
     if (trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) { status_header(304); exit; }
     status_header(200);
     header('Content-Type: ' . $types[$ext]);
-    header('Content-Length: ' . filesize($file));
+    /* BEZ Content-Length: hosting kompresuje odpowiedź i zostawia zapowiedziany rozmiar sprzed kompresji,
+       więc przeglądarka czekała na brakujące bajty i odrzucała plik (NS_ERROR_NET_PARTIAL_TRANSFER) */
+    @ini_set('zlib.output_compression', '0');
+    header_remove('Content-Length');
     /* model nie może łączyć się z żadnym obcym serwerem ani być osadzony na cudzej stronie */
     if ($ext === 'html') header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'self'; form-action 'none'");
     while (ob_get_level()) ob_end_clean();
