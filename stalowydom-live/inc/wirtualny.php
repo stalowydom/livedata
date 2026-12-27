@@ -226,6 +226,13 @@ add_action('init', function () {
         exit('<!DOCTYPE html><meta charset="utf-8"><p>Brak dostępu. <a href="' . esc_url(home_url('/' . SDL_WD_SLUG . '/')) . '" target="_top">Zaloguj się</a>.</p>');
     }
     $rel = rawurldecode(substr($path, strlen($base)));
+    /* stary adres modelu (zakładka, otwarta karta) prowadzi do aktualnej wersji, nie do poprzedniej trzymanej do cofnięcia */
+    $cur = (string) get_option('sdl_wd_ver');
+    if ($cur !== '' && preg_match('~^(v\d+)/index\.html$~', $rel, $m) && $m[1] !== $cur) {
+        nocache_headers();
+        wp_safe_redirect(home_url('/' . SDL_WD_PATH . '/' . $cur . '/index.html'), 302);
+        exit;
+    }
     $root = realpath(sdl_wd_dir());
     $file = ($root && strpos($rel, "\0") === false) ? realpath($root . '/' . $rel) : false;
     $types = sdl_wd_types();
