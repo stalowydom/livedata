@@ -74,6 +74,12 @@ Historia:
 - Do 25.12.2025 dom grzały grzałki w buforze (sterownik mybero – na razie bez zasilania; po podłączeniu pobrać dane dobowe i dodać porównanie pod przyciskiem „porównaj z grzałkami”, nie mieszać z panelem na żywo).
 - Liczby w [sdl_grzalki] i na /projekt pochodzą z filmów YouTube właściciela; przy każdej link do minuty: `sdl_yt($id, $sekunda, $opis)`. Filmy: rKTyAxtBmX8 („Pompa ciepła zimą…”), CftcsQWNF08 („I mnie dopadło…”).
 
+## Wirtualny dom (model 3D za logowaniem, od 1.83.0)
+- Podstrona `/wirtualny-dom/` (shortcode `[sdl_wirtualny]`), poza menu, z noindex i poza mapą witryny; na /projekt/ tylko przycisk `[sdl_wirtualny_przycisk]`. Kod: `inc/wirtualny.php`.
+- Goście to konta we wtyczce (nie użytkownicy WordPressa); przydziela i odbiera je właściciel w wp-admin → „Wirtualny dom”.
+- Pliki modelu NIE trafiają do tego (publicznego) repozytorium ani do paczki wtyczki. Leżą na serwerze w katalogu o losowej nazwie, wydawane tylko po zalogowaniu. Nowa wersja: zip przez panel albo `POST /wp-json/sdl/v1/wirtualny/model` (pole `paczka`, administrator) – bez wydawania wtyczki, tylko na życzenie właściciela.
+- Paczkę przygotowuje skrypt z prywatnego repozytorium notatek (`wirtualny-dom/przygotuj_model.py`): usuwa dane, których nie publikujemy, i dokłada biblioteki oraz fonty. Surowych plików modelu nie wgrywać.
+
 ## Kod QR
 - Kody QR wskazują na `https://stalowydom.com/qr` (lub `/qr/<nazwa>` dla osobnych kodów, np. ulotka, baner) – nasza domena, więc kod nie wygasa. Wtyczka liczy skany (łącznie, osoby, dziś), przekierowuje na stronę główną z `utm_source=qr&utm_medium=<nazwa>`.
 - Statystyki: `GET /sdl/v1/qr` z nagłówkiem `X-SDL-Token` (HA, pakiet REST) lub jako administrator. Adresów IP nie zapisujemy – tylko dobowy skrót do liczenia osób.
