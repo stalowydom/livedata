@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.83.2
+Version: 1.83.3
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.83.2');
+define('SDL_VER', '1.83.3');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2827,6 +2827,10 @@ add_action('rest_api_init', function () {
 
 add_filter('language_attributes', function ($out) { return is_admin() ? $out : preg_replace('/lang="[^"]*"/', 'lang="pl-PL"', $out); }, 20);
 add_filter('rank_math/opengraph/facebook/og_locale', function () { return 'pl_PL'; });
+
+/* Mapa witryny Rank Math bez pamięci podręcznej: zapisana kopia z 24.11.2026 nie odświeżała się po dodaniu
+   i edycji stron. Przy kilkunastu stronach generowanie w locie jest tanie. */
+add_filter('rank_math/sitemap/enable_caching', '__return_false');
 
 /* ---------- kod QR: /qr lub /qr/<nazwa> → licznik skanów i przekierowanie na stronę główną ----------
    Kod wskazuje na naszą domenę, więc nie wygaśnie. Nie zapisujemy adresów IP: unikalność liczymy po skrócie
