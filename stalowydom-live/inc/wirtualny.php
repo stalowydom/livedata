@@ -16,7 +16,7 @@ function sdl_wd_table() { global $wpdb; return $wpdb->prefix . 'sdl_guests'; }
 
 /* tabela powstaje przy pierwszym użyciu – aktualizacja wtyczki nie wywołuje hooka aktywacji */
 function sdl_wd_install() {
-    if (get_option('sdl_wd_db') === '1') return;
+    if (get_option('sdl_wd_db') === '2') return;
     global $wpdb;
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     $t = sdl_wd_table();
@@ -31,10 +31,11 @@ function sdl_wd_install() {
   created bigint(20) NOT NULL DEFAULT 0,
   last_login bigint(20) NOT NULL DEFAULT 0,
   logins int(11) NOT NULL DEFAULT 0,
+  odczyty tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY  (id),
   UNIQUE KEY login (login)
 ) " . $wpdb->get_charset_collate() . ";");
-    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) === $t) update_option('sdl_wd_db', '1', false);
+    if ($wpdb->get_var("SHOW COLUMNS FROM $t LIKE 'odczyty'")) update_option('sdl_wd_db', '2', false);
 }
 add_action('init', 'sdl_wd_install');
 
@@ -187,6 +188,86 @@ add_shortcode('sdl_wirtualny', function ($atts) {
     return ob_get_clean();
 });
 
+/* ---------- odczyty z domu dla modelu (czujniki na ścianach, wentylatory pompy) ----------
+   Widzi je administrator oraz gość, któremu właściciel włączył „Czujniki”. NIE trafiają do tabeli odczytów ani do
+   publicznego REST; trzymamy tylko ostatni stan. */
+
+define('SDL_WD_ODCZYTY_TTL', 1800); /* po 30 minutach bez wysyłki czujniki pokazują kreski */
+
+function sdl_wd_pokoje() { return ['salon', 'korytarz-1', 'lazienka-1', 'lazienka-2', 'sypialnia', 'pokoj-2', 'pokoj-3', 'maszynownia']; }
+
+function sdl_wd_widzi_odczyty() {
+    if (current_user_can('manage_options')) return true;
+    $g = sdl_wd_current();
+    return $g && !empty($g->odczyty);
+}
+
+/* przyjmujemy tylko znane pokoje i sensowne liczby */
+function sdl_wd_czysc_odczyty($in) {
+    $num = function ($v, $min, $max) { return (is_numeric($v) && $v >= $min && $v <= $max) ? round((float) $v, 1) : null; };
+    $out = ['temperatury' => []];
+    foreach (sdl_wd_pokoje() as $k) {
+        $r = $in['temperatury'][$k] ?? null;
+        if (!is_array($r)) continue;
+        $t = $num($r['temperatura'] ?? null, -40, 70);
+        if ($t === null) continue;
+        $w = $num($r['wilgotnosc'] ?? null, 0, 100);
+        $out['temperatury'][$k] = $w === null ? ['temperatura' => $t] : ['temperatura' => $t, 'wilgotnosc' => $w];
+    }
+    if (isset($in['pompa'])) $out['pompa'] = filter_var($in['pompa'], FILTER_VALIDATE_BOOLEAN);
+    return $out;
+}
+
+/* stan dla modelu: pokój bez świeżego odczytu = null (kreski na czujniku) */
+function sdl_wd_stan() {
+    $s = get_option('sdl_wd_odczyty');
+    $fresh = is_array($s) && time() - (int) $s['at'] < SDL_WD_ODCZYTY_TTL;
+    $t = [];
+    foreach (sdl_wd_pokoje() as $k) $t[$k] = $fresh ? ($s['temperatury'][$k] ?? null) : null;
+    return ['temperatury' => $t, 'pompa' => $fresh && !empty($s['pompa'])];
+}
+
+/* Home Assistant wysyła stan tym samym tokenem co pozostałe odczyty */
+add_action('rest_api_init', function () {
+    register_rest_route('sdl/v1', '/wirtualny/odczyty', [
+        'methods'             => 'POST',
+        'permission_callback' => function (WP_REST_Request $r) {
+            $token = (string) get_option('sdl_token');
+            $given = (string) $r->get_header('x-sdl-token');
+            return $token !== '' && $given !== '' && hash_equals($token, $given);
+        },
+        'callback'            => function (WP_REST_Request $r) {
+            $d = sdl_wd_czysc_odczyty((array) $r->get_json_params());
+            update_option('sdl_wd_odczyty', $d + ['at' => time()], false);
+            return ['ok' => true, 'pokoje' => count($d['temperatury'])];
+        },
+    ]);
+});
+
+/* skrypt dopisywany do modelu tylko osobom uprawnionym: czeka, aż model się zbuduje, potem odświeża co minutę */
+function sdl_wd_odczyty_js() {
+    return <<<'JS'
+<script>
+(function () {
+  var url = '__BASE__odczyty.json';
+  function pobierz() {
+    fetch(url, {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || !window.stalowydom || !window.stalowydom.temperatury) return;
+      window.stalowydom.temperatury(d.temperatury);
+      window.stalowydom.pompa(d.pompa);
+    }).catch(function () {});
+  }
+  var czekaj = setInterval(function () {
+    if (!window.stalowydom) return;
+    clearInterval(czekaj);
+    pobierz();
+    setInterval(pobierz, 60000);
+  }, 500);
+})();
+</script>
+JS;
+}
+
 /* ---------- pliki modelu ---------- */
 
 function sdl_wd_types() {
@@ -226,6 +307,13 @@ add_action('init', function () {
         exit('<!DOCTYPE html><meta charset="utf-8"><p>Brak dostępu. <a href="' . esc_url(home_url('/' . SDL_WD_SLUG . '/')) . '" target="_top">Zaloguj się</a>.</p>');
     }
     $rel = rawurldecode(substr($path, strlen($base)));
+    if ($rel === 'odczyty.json') {
+        nocache_headers();
+        $ok = sdl_wd_widzi_odczyty();
+        status_header($ok ? 200 : 403);
+        header('Content-Type: application/json');
+        exit(wp_json_encode($ok ? sdl_wd_stan() : ['blad' => 'brak dostępu']));
+    }
     /* stary adres modelu (zakładka, otwarta karta) prowadzi do aktualnej wersji, nie do poprzedniej trzymanej do cofnięcia */
     $cur = (string) get_option('sdl_wd_ver');
     if ($cur !== '' && preg_match('~^(v\d+)/index\.html$~', $rel, $m) && $m[1] !== $cur) {
@@ -241,7 +329,8 @@ add_action('init', function () {
         status_header(404); exit('Nie ma takiego pliku.');
     }
     /* przeglądarka może trzymać kopię, ale za każdym razem pyta serwer – a ten sprawdza sesję */
-    $etag = '"' . md5($file . filemtime($file) . filesize($file) . SDL_VER) . '"';
+    $live = $ext === 'html' && sdl_wd_widzi_odczyty();
+    $etag = '"' . md5($file . filemtime($file) . filesize($file) . SDL_VER . ($live ? 'o' : '')) . '"';
     header('Cache-Control: private, no-cache');
     header('ETag: ' . $etag);
     if (trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) { status_header(304); exit; }
@@ -255,6 +344,7 @@ add_action('init', function () {
     if ($ext === 'html') header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-ancestors 'self'; form-action 'none'");
     while (ob_get_level()) ob_end_clean();
     readfile($file);
+    if ($live) echo str_replace('__BASE__', $base, sdl_wd_odczyty_js());
     exit;
 }, 20);
 
@@ -384,6 +474,11 @@ add_action('admin_post_sdl_wd', function () {
         $wpdb->update($t, ['expires' => max(time(), (int) $g->expires) + 30 * DAY_IN_SECONDS], ['id' => $g->id]);
         sdl_wd_admin_done('Przedłużone o 30 dni: ' . $g->login);
     }
+    if ($do === 'odczyty') {
+        $on = empty($g->odczyty) ? 1 : 0;
+        $wpdb->update($t, ['odczyty' => $on], ['id' => $g->id]);
+        sdl_wd_admin_done(($on ? 'Czujniki w modelu widoczne dla: ' : 'Czujniki w modelu ukryte dla: ') . $g->login);
+    }
     if ($do === 'delete') { $wpdb->delete($t, ['id' => $g->id]); sdl_wd_admin_done('Usunięte: ' . $g->login); }
     sdl_wd_admin_done('Nieznana czynność.');
 });
@@ -428,14 +523,16 @@ function sdl_wd_admin_page() {
   <p><button class="button button-primary">Utwórz dostęp</button></p>
 </form></div>
 <div class="card"><h2>Osoby z dostępem</h2>
+<p>Czujniki na ścianach modelu (temperatura, wilgotność, praca pompy) widzisz Ty jako administrator. Goście ich nie dostają, chyba że włączysz to przy osobie.</p>
 <?php if (!$rows) : ?><p>Jeszcze nikogo nie ma.</p><?php else : ?>
-<table class="widefat striped"><thead><tr><th>Kto</th><th>Login</th><th>Stan</th><th>Ważny do</th><th>Ostatnie logowanie</th><th>Wejść</th><th></th></tr></thead><tbody>
+<table class="widefat striped"><thead><tr><th>Kto</th><th>Login</th><th>Stan</th><th>Ważny do</th><th>Ostatnie logowanie</th><th>Wejść</th><th>Czujniki</th><th></th></tr></thead><tbody>
 <?php foreach ($rows as $g) : $expired = $g->expires && $g->expires < time(); ?>
 <tr><td><?php echo esc_html($g->note); ?></td><td><?php echo esc_html($g->login); ?></td>
 <td><?php echo $g->revoked ? '<b style="color:#9b1c1c">✕ odebrany</b>' : ($expired ? '<b style="color:#9b1c1c">✕ wygasł</b>' : '<b style="color:#14622e">● aktywny</b>'); ?></td>
 <td><?php echo $g->expires ? esc_html(wp_date('d.m.Y', $g->expires)) : 'bezterminowo'; ?></td>
 <td><?php echo $g->last_login ? esc_html(wp_date('d.m.Y H:i', $g->last_login)) : '–'; ?></td>
 <td><?php echo (int) $g->logins; ?></td>
+<td><?php sdl_wd_form('odczyty', empty($g->odczyty) ? 'Pokaż' : '● Widzi (ukryj)', $g->id); ?></td>
 <td><?php
     if ($g->revoked) sdl_wd_form('restore', 'Przywróć', $g->id);
     else {
