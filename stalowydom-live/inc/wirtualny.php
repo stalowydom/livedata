@@ -189,7 +189,7 @@ add_shortcode('sdl_wirtualny', function ($atts) {
 });
 
 /* ---------- odczyty z domu dla modelu (czujniki na ścianach, wentylatory pompy) ----------
-   Widzi je administrator oraz gość, któremu właściciel włączył „Czujniki”. NIE trafiają do tabeli odczytów ani do
+   Widzi je administrator oraz gość, któremu właściciel włączył „Dane na żywo”. NIE trafiają do tabeli odczytów ani do
    publicznego REST; trzymamy tylko ostatni stan. */
 
 define('SDL_WD_ODCZYTY_TTL', 1800); /* po 30 minutach bez wysyłki czujniki pokazują kreski */
@@ -503,7 +503,7 @@ add_action('admin_post_sdl_wd', function () {
         $days = max(0, (int) ($_POST['dni'] ?? 30));
         $pass = sdl_wd_password();
         $ok = $wpdb->insert($t, ['login' => $login, 'note' => mb_substr(sanitize_text_field(wp_unslash($_POST['note'] ?? '')), 0, 190),
-            'pass' => wp_hash_password($pass), 'skey' => $key, 'expires' => $days ? time() + $days * DAY_IN_SECONDS : 0, 'created' => time()]);
+            'pass' => wp_hash_password($pass), 'skey' => $key, 'expires' => $days ? time() + $days * DAY_IN_SECONDS : 0, 'created' => time(), 'odczyty' => empty($_POST['odczyty']) ? 0 : 1]);
         $ok ? sdl_wd_admin_done('Dostęp utworzony.', [$login, $pass]) : sdl_wd_admin_done('Nie udało się zapisać w bazie.');
     }
     if ($do === 'upload') {
@@ -539,7 +539,7 @@ add_action('admin_post_sdl_wd', function () {
     if ($do === 'odczyty') {
         $on = empty($g->odczyty) ? 1 : 0;
         $wpdb->update($t, ['odczyty' => $on], ['id' => $g->id]);
-        sdl_wd_admin_done(($on ? 'Czujniki i światła w modelu widoczne dla: ' : 'Czujniki i światła w modelu ukryte dla: ') . $g->login);
+        sdl_wd_admin_done(($on ? 'Dane na żywo włączone dla: ' : 'Dane na żywo wyłączone dla: ') . $g->login . '. Działa po odświeżeniu modelu' . ($on ? '.' : ' (otwarta karta przestaje dostawać dane od razu).'));
     }
     if ($do === 'delete') { $wpdb->delete($t, ['id' => $g->id]); sdl_wd_admin_done('Usunięte: ' . $g->login); }
     sdl_wd_admin_done('Nieznana czynność.');
@@ -564,7 +564,7 @@ function sdl_wd_admin_page() {
     $page = home_url('/' . SDL_WD_SLUG . '/');
     ?>
 <div class="wrap sdl-wd-admin">
-<style>.sdl-wd-admin{font-size:15px}.sdl-wd-admin .card{max-width:1100px;padding:18px 20px}.sdl-wd-admin td,.sdl-wd-admin th{font-size:15px;vertical-align:middle}.sdl-wd-admin .button{min-height:36px;font-size:14px}.sdl-wd-admin code{font-size:17px}.sdl-wd-admin label{display:inline-block;margin:0 12px 8px 0;font-weight:600}.sdl-wd-admin label input,.sdl-wd-admin label select{display:block;min-height:36px;font-weight:400}</style>
+<style>.sdl-wd-admin{font-size:15px}.sdl-wd-admin .card{max-width:1100px;padding:18px 20px}.sdl-wd-admin td,.sdl-wd-admin th{font-size:15px;vertical-align:middle}.sdl-wd-admin .button{min-height:36px;font-size:14px}.sdl-wd-admin code{font-size:17px}.sdl-wd-admin label{display:inline-block;margin:0 12px 8px 0;font-weight:600}.sdl-wd-admin label input,.sdl-wd-admin label select{display:block;min-height:36px;font-weight:400}.sdl-wd-admin label.sdl-wd-check input{display:inline-block;min-height:0;margin-right:6px}</style>
 <h1>Wirtualny dom – dostępy</h1>
 <p>Podstrona dla gości: <a href="<?php echo esc_url($page); ?>"><?php echo esc_html($page); ?></a></p>
 <?php if ($msg) : ?>
@@ -582,19 +582,21 @@ function sdl_wd_admin_page() {
   <label>Kto to (notatka dla Ciebie)<input name="note" maxlength="190"></label>
   <label>Login<input name="login" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{1,59}" autocomplete="off"></label>
   <label>Ważny przez<select name="dni"><option value="7">7 dni</option><option value="30" selected>30 dni</option><option value="90">90 dni</option><option value="365">rok</option><option value="0">bezterminowo</option></select></label>
+  <p><label class="sdl-wd-check"><input type="checkbox" name="odczyty" value="1"> Dane na żywo z domu</label></p>
   <p><button class="button button-primary">Utwórz dostęp</button></p>
 </form></div>
 <div class="card"><h2>Osoby z dostępem</h2>
-<p>Czujniki na ścianach modelu (temperatura, wilgotność, praca pompy) i prawdziwy stan świateł widzisz Ty jako administrator. Goście ich nie dostają, chyba że włączysz to przy osobie.</p>
+<p><b>Dane na żywo</b> to temperatura i wilgotność w pokojach, praca pompy ciepła i prawdziwy stan świateł w modelu. Światła zdradzają, czy ktoś jest w domu, więc włączaj tylko bliskim. Ty jako administrator widzisz je zawsze. Bez tej opcji gość ogląda sam model.</p>
 <?php if (!$rows) : ?><p>Jeszcze nikogo nie ma.</p><?php else : ?>
-<table class="widefat striped"><thead><tr><th>Kto</th><th>Login</th><th>Stan</th><th>Ważny do</th><th>Ostatnie logowanie</th><th>Wejść</th><th>Czujniki i światła</th><th></th></tr></thead><tbody>
+<table class="widefat striped"><thead><tr><th>Kto</th><th>Login</th><th>Stan</th><th>Ważny do</th><th>Ostatnie logowanie</th><th>Wejść</th><th>Dane na żywo</th><th></th></tr></thead><tbody>
 <?php foreach ($rows as $g) : $expired = $g->expires && $g->expires < time(); ?>
 <tr><td><?php echo esc_html($g->note); ?></td><td><?php echo esc_html($g->login); ?></td>
 <td><?php echo $g->revoked ? '<b style="color:#9b1c1c">✕ odebrany</b>' : ($expired ? '<b style="color:#9b1c1c">✕ wygasł</b>' : '<b style="color:#14622e">● aktywny</b>'); ?></td>
 <td><?php echo $g->expires ? esc_html(wp_date('d.m.Y', $g->expires)) : 'bezterminowo'; ?></td>
 <td><?php echo $g->last_login ? esc_html(wp_date('d.m.Y H:i', $g->last_login)) : '–'; ?></td>
 <td><?php echo (int) $g->logins; ?></td>
-<td><?php sdl_wd_form('odczyty', empty($g->odczyty) ? 'Pokaż' : '● Widzi (ukryj)', $g->id); ?></td>
+<td><?php echo empty($g->odczyty) ? '<span style="color:#50575e">○ wyłączone</span><br>' : '<b style="color:#14622e">● włączone</b><br>';
+    sdl_wd_form('odczyty', empty($g->odczyty) ? 'Włącz' : 'Wyłącz', $g->id); ?></td>
 <td><?php
     if ($g->revoked) sdl_wd_form('restore', 'Przywróć', $g->id);
     else {
