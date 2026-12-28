@@ -218,6 +218,23 @@ function sdl_wd_czysc_odczyty($in) {
     return $out;
 }
 
+function sdl_wd_zapisz_odczyty($in) {
+    $d = sdl_wd_czysc_odczyty($in);
+    update_option('sdl_wd_odczyty', $d + ['at' => time()], false);
+    return ['ok' => true, 'pokoje' => count($d['temperatury'])];
+}
+
+/* płaskie wartości z istniejącej wysyłki /push (device „wirtualny”): salon_t, salon_w, lazienka_1_t, …, pompa */
+function sdl_wd_z_push($values) {
+    $in = ['temperatury' => []];
+    foreach (sdl_wd_pokoje() as $k) {
+        $m = str_replace('-', '_', $k);
+        $in['temperatury'][$k] = ['temperatura' => $values[$m . '_t'] ?? null, 'wilgotnosc' => $values[$m . '_w'] ?? null];
+    }
+    if (isset($values['pompa'])) $in['pompa'] = $values['pompa'];
+    return $in;
+}
+
 /* stan dla modelu: pokój bez świeżego odczytu = null (kreski na czujniku) */
 function sdl_wd_stan() {
     $s = get_option('sdl_wd_odczyty');
@@ -236,11 +253,7 @@ add_action('rest_api_init', function () {
             $given = (string) $r->get_header('x-sdl-token');
             return $token !== '' && $given !== '' && hash_equals($token, $given);
         },
-        'callback'            => function (WP_REST_Request $r) {
-            $d = sdl_wd_czysc_odczyty((array) $r->get_json_params());
-            update_option('sdl_wd_odczyty', $d + ['at' => time()], false);
-            return ['ok' => true, 'pokoje' => count($d['temperatury'])];
-        },
+        'callback'            => function (WP_REST_Request $r) { return sdl_wd_zapisz_odczyty((array) $r->get_json_params()); },
     ]);
 });
 

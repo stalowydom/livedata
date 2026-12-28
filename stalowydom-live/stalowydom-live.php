@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.84.0
+Version: 1.84.1
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.84.0');
+define('SDL_VER', '1.84.1');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -169,6 +169,8 @@ function sdl_push(WP_REST_Request $r) {
     if (!sdl_key_ok($device) || !is_array($values) || count($values) > 40) {
         return new WP_Error('sdl_bad', 'Nieprawidłowe dane', ['status' => 400]);
     }
+    /* czujniki pokojowe dla wirtualnego domu: tylko prywatny schowek, nigdy do publicznej tabeli odczytów */
+    if ($device === 'wirtualny') return sdl_wd_zapisz_odczyty(sdl_wd_z_push($values));
     /* prywatność: danych, których nie publikujemy, nie zapisujemy */
     if ($device === 'pompa_cwu') unset($values['power']);
     $now = current_time('mysql', true);
