@@ -235,13 +235,61 @@ function sdl_wd_z_push($values) {
     return $in;
 }
 
+/* ---------- światła: ten sam dostęp co czujniki; osobny schowek, bo HA wysyła je przy każdej zmianie ---------- */
+
+/* klucze grup jak w modelu (noc.js); lampy dopisuje się w Home Assistant, nie tutaj */
+function sdl_wd_grupy() {
+    return ['salon', 'salon-stojaca', 'kuchnia', 'kuchnia-zabudowa', 'korytarz-1', 'korytarz-2', 'lazienka-1', 'lazienka-2', 'sypialnia',
+        'pokoj-2', 'pokoj-3', 'garderoba', 'maszynownia', 'komputer', 'lampa-rgb', 'garaz', 'zewnatrz'];
+}
+
+/* jedna żarówka: ['wlaczone', 'jasnosc' 0–100, 'rgb' albo 'kelwin']; null = nie wiadomo */
+function sdl_wd_zarowka($z) {
+    if (!is_array($z) || !isset($z['wlaczone'])) return null;
+    $out = ['wlaczone' => filter_var($z['wlaczone'], FILTER_VALIDATE_BOOLEAN)];
+    if (isset($z['jasnosc']) && is_numeric($z['jasnosc'])) $out['jasnosc'] = (int) round(min(100, max(0, $z['jasnosc'])));
+    $rgb = $z['rgb'] ?? null;
+    if (is_array($rgb) && count($rgb) === 3 && count(array_filter($rgb, 'is_numeric')) === 3) {
+        $out['rgb'] = array_map(function ($c) { return (int) min(255, max(0, $c)); }, array_values($rgb));
+    } elseif (isset($z['kelwin']) && is_numeric($z['kelwin']) && $z['kelwin'] > 0) {
+        $out['kelwin'] = (int) min(10000, max(1000, $z['kelwin']));
+    }
+    return $out;
+}
+
+/* wejście: grupa => lista żarówek w kolejności z modelu. Pola główne grupy liczymy z listy:
+   świeci, gdy świeci którakolwiek; jasność = średnia świecących; barwa z pierwszej świecącej. */
+function sdl_wd_czysc_swiatla($in) {
+    $out = [];
+    foreach (sdl_wd_grupy() as $k) {
+        if (!is_array($in[$k] ?? null)) continue;
+        $lista = array_map('sdl_wd_zarowka', array_slice(array_values($in[$k]), 0, 12));
+        $znane = array_values(array_filter($lista));
+        if (!$znane) continue;
+        $on = array_values(array_filter($znane, function ($z) { return $z['wlaczone']; }));
+        $g = ['wlaczone' => (bool) $on];
+        if ($on) {
+            $j = array_column($on, 'jasnosc');
+            if ($j) $g['jasnosc'] = (int) round(array_sum($j) / count($j));
+            foreach (['rgb', 'kelwin'] as $f) if (isset($on[0][$f])) $g[$f] = $on[0][$f];
+        }
+        if (count($lista) > 1) $g['zarowki'] = $lista;
+        $out[$k] = $g;
+    }
+    return $out;
+}
+
 /* stan dla modelu: pokój bez świeżego odczytu = null (kreski na czujniku) */
 function sdl_wd_stan() {
     $s = get_option('sdl_wd_odczyty');
     $fresh = is_array($s) && time() - (int) $s['at'] < SDL_WD_ODCZYTY_TTL;
     $t = [];
     foreach (sdl_wd_pokoje() as $k) $t[$k] = $fresh ? ($s['temperatury'][$k] ?? null) : null;
-    return ['temperatury' => $t, 'pompa' => $fresh && !empty($s['pompa'])];
+    $l = get_option('sdl_wd_swiatla');
+    $jasne = is_array($l) && time() - (int) $l['at'] < SDL_WD_ODCZYTY_TTL;
+    $sw = [];
+    foreach (sdl_wd_grupy() as $k) $sw[$k] = $jasne ? ($l['grupy'][$k] ?? null) : null; /* null = działa przycisk „Światło” */
+    return ['temperatury' => $t, 'pompa' => $fresh && !empty($s['pompa']), 'swiatla' => $sw];
 }
 
 /* Home Assistant wysyła stan tym samym tokenem co pozostałe odczyty */
@@ -268,13 +316,14 @@ function sdl_wd_odczyty_js() {
       if (!d || !window.stalowydom || !window.stalowydom.temperatury) return;
       window.stalowydom.temperatury(d.temperatury);
       window.stalowydom.pompa(d.pompa);
+      if (window.stalowydom.swiatla) window.stalowydom.swiatla(d.swiatla);
     }).catch(function () {});
   }
   var czekaj = setInterval(function () {
     if (!window.stalowydom) return;
     clearInterval(czekaj);
     pobierz();
-    setInterval(pobierz, 60000);
+    setInterval(function () { if (!document.hidden) pobierz(); }, 10000); /* światła mają reagować szybko; tylko dla uprawnionych */
   }, 500);
 })();
 </script>
@@ -490,7 +539,7 @@ add_action('admin_post_sdl_wd', function () {
     if ($do === 'odczyty') {
         $on = empty($g->odczyty) ? 1 : 0;
         $wpdb->update($t, ['odczyty' => $on], ['id' => $g->id]);
-        sdl_wd_admin_done(($on ? 'Czujniki w modelu widoczne dla: ' : 'Czujniki w modelu ukryte dla: ') . $g->login);
+        sdl_wd_admin_done(($on ? 'Czujniki i światła w modelu widoczne dla: ' : 'Czujniki i światła w modelu ukryte dla: ') . $g->login);
     }
     if ($do === 'delete') { $wpdb->delete($t, ['id' => $g->id]); sdl_wd_admin_done('Usunięte: ' . $g->login); }
     sdl_wd_admin_done('Nieznana czynność.');
@@ -536,9 +585,9 @@ function sdl_wd_admin_page() {
   <p><button class="button button-primary">Utwórz dostęp</button></p>
 </form></div>
 <div class="card"><h2>Osoby z dostępem</h2>
-<p>Czujniki na ścianach modelu (temperatura, wilgotność, praca pompy) widzisz Ty jako administrator. Goście ich nie dostają, chyba że włączysz to przy osobie.</p>
+<p>Czujniki na ścianach modelu (temperatura, wilgotność, praca pompy) i prawdziwy stan świateł widzisz Ty jako administrator. Goście ich nie dostają, chyba że włączysz to przy osobie.</p>
 <?php if (!$rows) : ?><p>Jeszcze nikogo nie ma.</p><?php else : ?>
-<table class="widefat striped"><thead><tr><th>Kto</th><th>Login</th><th>Stan</th><th>Ważny do</th><th>Ostatnie logowanie</th><th>Wejść</th><th>Czujniki</th><th></th></tr></thead><tbody>
+<table class="widefat striped"><thead><tr><th>Kto</th><th>Login</th><th>Stan</th><th>Ważny do</th><th>Ostatnie logowanie</th><th>Wejść</th><th>Czujniki i światła</th><th></th></tr></thead><tbody>
 <?php foreach ($rows as $g) : $expired = $g->expires && $g->expires < time(); ?>
 <tr><td><?php echo esc_html($g->note); ?></td><td><?php echo esc_html($g->login); ?></td>
 <td><?php echo $g->revoked ? '<b style="color:#9b1c1c">✕ odebrany</b>' : ($expired ? '<b style="color:#9b1c1c">✕ wygasł</b>' : '<b style="color:#14622e">● aktywny</b>'); ?></td>
