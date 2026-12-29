@@ -22,6 +22,7 @@ Wtyczka WordPress `stalowydom-live` dla stalowydom.com (dane z Home Assistant na
 - Adres e-mail na stronach podajemy tylko przez `[sdl_email u="…" d="…"]` (zakodowany przed robotami), nigdy zwykłym tekstem.
 
 - `inc/security.php` (od 1.80.0): XML-RPC wyłączony, publiczna nazwa autora to „StalowyDOM”, archiwa autora przekierowane na stronę główną. Hasła aplikacji i REST działają bez zmian.
+- `inc/antispam.php` (od 1.88.0): wiadomości z formularza /kontakt/ dostają punkty za treść (linki, skracacze, frazy spamu, wysyłka < 8 s); od 3 punktów temat maila zaczyna się od „[SPAM?]”. Nic nie jest kasowane ani blokowane. Test: `php tools/test-antispam.php`.
 
 ## Wersjonowanie podstron (obowiązkowe)
 Każda podstrona oprócz /kontakt/ (i strony głównej) ma blok wersji. Każda zmiana treści lub wyglądu podstrony (np. /heiko/, /projekt/, /sprzet/) wymaga aktualizacji shortcode'u na tej stronie:
