@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.86.0
+Version: 1.86.1
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.86.0');
+define('SDL_VER', '1.86.1');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -2869,6 +2869,19 @@ add_action('init', function () {
     wp_redirect(add_query_arg(['utm_source' => 'qr', 'utm_medium' => $code], home_url('/')), 302);
     exit;
 }, 1);
+
+/* /Heiko/, /HEIKO itp. -> /heiko/ (301). WordPress otwiera te adresy bez przekierowania,
+   a Google Analytics liczy je jako osobne strony. Parametry po „?” zostają. */
+function sdl_case_redirect($uri) {
+    $path = (string) strtok($uri, '?');
+    if (!preg_match('#^/heiko/?$#i', $path) || preg_match('#^/heiko/?$#', $path)) return '';
+    $q = strstr($uri, '?');
+    return '/heiko/' . ($q === false ? '' : $q);
+}
+add_action('template_redirect', function () {
+    $to = sdl_case_redirect((string) ($_SERVER['REQUEST_URI'] ?? ''));
+    if ($to !== '') { wp_safe_redirect(home_url($to), 301); exit; }
+}, 0);
 
 /* ---------- /llms.txt – przewodnik po stronie dla agentów AI (generowany na żywo) ---------- */
 
