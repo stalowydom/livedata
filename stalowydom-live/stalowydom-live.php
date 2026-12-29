@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.86.1
+Version: 1.87.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.86.1');
+define('SDL_VER', '1.87.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -133,6 +133,17 @@ add_action('rest_api_init', function () {
     register_rest_route('sdl/v1', '/ga', [
         'methods'  => 'GET',
         'callback' => function () { $o = sdl_ga_stats(); if (is_array($o) && current_user_can('manage_options')) $o['last_error'] = get_option('sdl_ga_err_log', null); return $o; },
+        'permission_callback' => function (WP_REST_Request $r) {
+            $token = (string) get_option('sdl_token');
+            $given = (string) $r->get_header('x-sdl-token');
+            return current_user_can('manage_options') || ($token !== '' && $given !== '' && hash_equals($token, $given));
+        },
+    ]);
+
+    /* pozycje w Google (Search Console przez Site Kit) – dla Home Assistant, ten sam token */
+    register_rest_route('sdl/v1', '/gsc', [
+        'methods'  => 'GET',
+        'callback' => 'sdl_gsc_stats',
         'permission_callback' => function (WP_REST_Request $r) {
             $token = (string) get_option('sdl_token');
             $given = (string) $r->get_header('x-sdl-token');
@@ -3268,13 +3279,20 @@ function sdl_sitekit_user_options() {
     } catch (Throwable $e) {}
     return null;
 }
-function sdl_ga_run($owner) {
-    $GLOBALS['sdl_ga_err'] = '';
+function sdl_sitekit_as($uid) {   /* działa jako $uid (WordPress i Site Kit); zwraca funkcję przywracającą */
     $prev = get_current_user_id();
-    wp_set_current_user($owner);
+    wp_set_current_user($uid);
     $sk = sdl_sitekit_user_options();
     $sk_restore = null;
-    try { $sk_restore = $sk ? $sk->switch_user($owner) : null; } catch (Throwable $e) {}
+    try { $sk_restore = $sk ? $sk->switch_user($uid) : null; } catch (Throwable $e) {}
+    return function () use ($prev, $sk_restore) {
+        if (is_callable($sk_restore)) { try { $sk_restore(); } catch (Throwable $e) {} }
+        wp_set_current_user($prev);
+    };
+}
+function sdl_ga_run($owner) {
+    $GLOBALS['sdl_ga_err'] = '';
+    $restore = sdl_sitekit_as($owner);
     $tz = sdl_tz();
     $day = function ($n) use ($tz) { return (new DateTime('now', $tz))->modify("-$n day")->format('Y-m-d'); };
     $met = ['metrics' => [['name' => 'totalUsers'], ['name' => 'sessions'], ['name' => 'screenPageViews']]];
@@ -3292,10 +3310,75 @@ function sdl_ga_run($owner) {
             'orderby' => [['metric' => ['metricName' => 'sessions'], 'desc' => true]], 'limit' => 6]);
         foreach (($sr['rows'] ?? []) as $row) $out['sources'][] = [$row['dimensionValues'][0]['value'], (int) $row['metricValues'][0]['value']];
     }
-    if (is_callable($sk_restore)) { try { $sk_restore(); } catch (Throwable $e) {} }
-    wp_set_current_user($prev);
+    $restore();
     $out['updated'] = time();
     return $out;
+}
+/* ---------- pozycje w Google: Search Console przez Site Kit, 28 dni i poprzednie 28 dni ---------- */
+function sdl_gsc_keywords() {
+    return ['stalowydom', 'stalowy dom', 'dom z kontenerów', 'dom z kontenerów morskich', 'dom z kontenerów morskich pompa ciepła'];
+}
+function sdl_gsc_query($from, $to, $dim = null) {
+    $r = new WP_REST_Request('GET', '/google-site-kit/v1/modules/search-console/data/searchanalytics');
+    $q = ['startDate' => $from, 'endDate' => $to];
+    if ($dim) $q += ['dimensions' => $dim, 'limit' => 1000];
+    $r->set_query_params($q);
+    $res = rest_do_request($r);
+    if ($res->is_error()) { $GLOBALS['sdl_gsc_err'] = $res->as_error()->get_error_message(); return []; }
+    $rows = json_decode(wp_json_encode($res->get_data()), true);   /* wiersze to obiekty Google – spłaszczamy do tablic */
+    return is_array($rows) ? $rows : [];
+}
+/* wiersz Search Console -> liczby; brak wyświetleń = pozycja nieznana (null), nie zero */
+function sdl_gsc_row($row) {
+    $i = (int) ($row['impressions'] ?? 0);
+    return ['clicks' => (int) ($row['clicks'] ?? 0), 'impressions' => $i, 'position' => $i ? round((float) $row['position'], 1) : null];
+}
+function sdl_gsc_build($from, $to, $pfrom, $pto) {
+    $map = function ($rows) { $m = []; foreach ($rows as $r) if (isset($r['keys'][0])) $m[$r['keys'][0]] = $r; return $m; };
+    $now = $map(sdl_gsc_query($from, $to, 'query'));
+    $old = $map(sdl_gsc_query($pfrom, $pto, 'query'));
+    $kw = [];
+    foreach (sdl_gsc_keywords() as $q) {
+        $a = sdl_gsc_row($now[$q] ?? []);
+        $b = sdl_gsc_row($old[$q] ?? []);
+        $kw[] = ['q' => $q, 'position' => $a['position'], 'prevPosition' => $b['position'], 'impressions' => $a['impressions'], 'clicks' => $a['clicks']];
+    }
+    return [
+        'source' => 'gsc',
+        'period' => ['from' => $from, 'to' => $to],
+        'sites'  => ['stalowydom' => [
+            'total'    => sdl_gsc_row(sdl_gsc_query($from, $to)[0] ?? []),
+            'prev'     => sdl_gsc_row(sdl_gsc_query($pfrom, $pto)[0] ?? []),
+            'keywords' => $kw,
+        ]],
+        'updated' => time(),
+    ];
+}
+function sdl_gsc_stats() {
+    $c = get_transient('sdl_gsc');
+    if ($c !== false) return $c;
+    $st = get_option('googlesitekit_search-console_settings');
+    $cand = [];
+    if (is_array($st) && !empty($st['ownerID'])) $cand[] = (int) $st['ownerID'];
+    foreach (get_users(['role' => 'administrator', 'fields' => 'ID']) as $id) if (!in_array((int) $id, $cand, true)) $cand[] = (int) $id;
+    $day = function ($n) { return (new DateTime('now', sdl_tz()))->modify("-$n day")->format('Y-m-d'); };
+    $err = 'brak właściciela Site Kit';
+    foreach ($cand as $uid) {
+        $GLOBALS['sdl_gsc_err'] = '';
+        $restore = sdl_sitekit_as($uid);
+        /* Google podaje dane z ok. 2–3 dniami opóźnienia */
+        $out = sdl_gsc_build($day(30), $day(3), $day(58), $day(31));
+        $restore();
+        $err = $GLOBALS['sdl_gsc_err'];
+        if (!$err) {
+            set_transient('sdl_gsc', $out, 6 * HOUR_IN_SECONDS);
+            update_option('sdl_gsc_last', $out, false);
+            return $out;
+        }
+    }
+    $last = get_option('sdl_gsc_last');   /* przy błędzie oddajemy ostatnie dobre dane */
+    if (is_array($last)) { $last['stale'] = true; return $last; }
+    return new WP_Error('sdl_gsc', $err, ['status' => 503]);
 }
 function sdl_ga_stats() {
     $c = get_transient('sdl_ga2');

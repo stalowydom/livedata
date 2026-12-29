@@ -94,6 +94,10 @@ Historia:
 ## Odwiedziny (GA4)
 - `GET /sdl/v1/ga` (token `X-SDL-Token` albo administrator) – osoby/wizyty/wyświetlenia dziś, wczoraj, 7 i 28 dni, top 5 stron (7 dni), źródła ruchu (28 dni). Dane z raportów Site Kit (GA4 podłączone w Site Kit), zapytanie w imieniu właściciela modułu; pamięć podręczna 1 h, błędów nie zapamiętuje. W HA: pakiet `packages/sdl_ga.yaml` (czujniki `sensor.strona_*`), sekcja na panelu „Odwiedziny z QR”. GA4 liczy tylko osoby ze zgodą w banerze Complianz.
 
+## Pozycje w Google (Search Console)
+- Usługa `https://stalowydom.com/` (prefiks URL) zweryfikowana 29.12.2026 znacznikiem w Rank Math → Webmaster Tools. Znacznika nie usuwać.
+- `GET /sdl/v1/gsc` (token `X-SDL-Token` albo administrator, od 1.87.0): 28 dni i poprzednie 28 dni przez Site Kit, lista haseł w `sdl_gsc_keywords()`; `position` null = brak wyświetleń; pamięć 6 h. Format jak `pozycje.json` dla pozostałych stron (klucz `stalowydom`).
+
 ## Prywatność
 - Przed zgodą gość nie łączy się z obcymi serwerami (od 1.78.0, `inc/privacy.php`, filtr całej strony): filmy YouTube → miniatura z `uploads/sdl-cache` i odtwarzacz youtube-nocookie po kliknięciu, Google Fonts → kopia u nas, gtag.js dopiero po `cmplz_statistics=allow`, Chart.js z `assets/vendor`. Nowych zewnętrznych skryptów, czcionek ani osadzeń nie dodawać bez zgody w banerze; po zmianie sprawdzić żądania w przeglądarce. AdSense i Clarity wyłączone (24.12.2026).
 - Polityka (page_id 397): zmiana narzędzi, formularza lub terminów przechowywania = aktualizacja polityki.
