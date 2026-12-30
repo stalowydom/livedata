@@ -5,8 +5,8 @@ class WP_Error { public $m; function __construct($c, $m, $x = []) { $this->m = $
 $opcje = []; $strony = ['x' => 'publish', 'szkic' => 'draft', 'wp-admin' => 'publish'];
 function get_option($k, $d = false) { global $opcje; return $opcje[$k] ?? $d; } function update_option($k, $v, $a = null) { global $opcje; $opcje[$k] = $v; }
 function get_page_by_path($p) { global $strony; return isset($strony[$p]) ? (object) ['post_status' => $strony[$p]] : null; }
-function add_action() {} function sdl_table() { return 't'; } function wp_mkdir_p($p) { return is_dir($p) || mkdir($p, 0755, true); }
-class Db { public $v = 44.44; function prepare($q, ...$a) { return $a[0]; } function get_results($dev) { return $dev === 'heiko' ? [(object) ['metric' => 'a', 'value' => $this->v]] : []; } }
+function add_action() {} function sdl_tz() { return new DateTimeZone('Europe/Warsaw'); } function wp_date($f, $t, $z) { return (new DateTime('@' . $t))->setTimezone($z)->format($f); } function sdl_table() { return 't'; } function wp_mkdir_p($p) { return is_dir($p) || mkdir($p, 0755, true); }
+class Db { public $v = 44.44; function prepare($q, ...$a) { return $a[0]; } function get_results($dev) { return $dev === 'heiko' ? [(object) ['metric' => 'a', 'value' => $this->v, 'ts' => '2026-12-30 15:10:00']] : []; } }
 $wpdb = new Db();
 require __DIR__ . '/../stalowydom-live/inc/astro.php';
 $s = fn($k, $dec, $t) => "<span data-v=\"$k\" data-dec=\"$dec\">$t</span>";
@@ -14,6 +14,11 @@ $n = 0; $t = function ($opis, $a, $b) use (&$n) { if ($a !== $b) { echo "BŁĄD:
 $t('przecinek', sdl_wpisz_liczby('x' . $s('heiko.a', 1, '–') . 'y', ['heiko' => ['a' => 44.44]]), 'x' . $s('heiko.a', 1, '44,4') . 'y');
 $t('brak danych', sdl_wpisz_liczby($s('heiko.a', 1, '44,4'), []), $s('heiko.a', 1, '–'));
 $t('nie liczba', sdl_wpisz_liczby($s('heiko.a', 1, '1'), ['heiko' => ['a' => '<b>']]), $s('heiko.a', 1, '–'));
+$b = '<span data-v="heiko.a" data-dec="0" data-j="&nbsp;%" data-brak="brak świeżego odczytu">'; $c = '<span data-czas="heiko.a">';
+$t('jednostka', sdl_wpisz_liczby($b . '–</span>', ['heiko' => ['a' => 98]]), $b . '98&nbsp;%</span>');
+$t('tekst przy braku', sdl_wpisz_liczby($b . '98&nbsp;%</span>', []), $b . 'brak świeżego odczytu</span>');
+$t('czas odczytu', sdl_wpisz_liczby($c . '</span>', sdl_astro_dane($c)), $c . 'odczyt z 30.12.2026, 16:10</span>');
+$t('czas przy braku', sdl_wpisz_liczby($c . 'odczyt z x</span>', []), $c . '</span>');
 $zip = function ($pliki, $zywo = false) use ($d) { $z = new ZipArchive(); $z->open($d . 'p.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE); foreach ($pliki as $k => $v) $z->addFromString($k, $v); $z->close(); return sdl_astro_wgraj($d . 'p.zip', $zywo); };
 $no = '<meta name="robots" content="noindex, nofollow">';
 foreach (['../x/index.html', 'x/index.php', '_www/a.php', '_www/../wp-config.js', '.htaccess', 'index.html', '_www/.htaccess'] as $zla)
