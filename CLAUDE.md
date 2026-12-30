@@ -89,6 +89,10 @@ Historia:
 - Panel (od 1.86.0): opcja przy osobie nazywa się „Dane na żywo” (czujniki, pompa, światła; kolumna `odczyty`), można ją zaznaczyć już przy dodawaniu osoby, domyślnie wyłączona.
 - Światła w modelu (od 1.85.0): `/sdl/v1/push` z `device: wirtualny_swiatla`, `values` = grupa → lista żarówek (`{"wlaczone":true,"jasnosc":33,"rgb":[r,g,b]}` albo `kelwin`, `null` = nie wiadomo) w kolejności z `KOLEJNOSC` modelu. Stan świateł zdradza obecność w domu – tylko prywatny schowek, ten sam dostęp co czujniki. Lista „grupa → encje” jest w Home Assistant.
 
+## Astro (pilotaż, od 1.90.0)
+- `inc/astro.php`: podstrony zbudowane w Astro (źródło w prywatnym repozytorium nowej strony) wgrywa się zipem przez `POST /sdl/v1/astro/proba` (administrator, pole `paczka`: `<strona>/index.html` i `_www/…`). Trafiają pod próbny adres `/astro-proba/<strona>/`, muszą mieć noindex. `DELETE` tego samego adresu je usuwa. Żywych adresów moduł nie przełącza – to osobna decyzja właściciela.
+- Liczby: znaczniki `<span data-v="urządzenie.metryka" data-dec="1">` w gotowym pliku, wpisywane po każdym `/push`. Test: `php tools/test-astro.php`.
+
 ## Kod QR
 - Kody QR wskazują na `https://stalowydom.com/qr` (lub `/qr/<nazwa>` dla osobnych kodów, np. ulotka, baner) – nasza domena, więc kod nie wygasa. Wtyczka liczy skany (łącznie, osoby, dziś), przekierowuje na stronę główną z `utm_source=qr&utm_medium=<nazwa>`.
 - Statystyki: `GET /sdl/v1/qr` z nagłówkiem `X-SDL-Token` (HA, pakiet REST) lub jako administrator. Adresów IP nie zapisujemy – tylko dobowy skrót do liczenia osób.

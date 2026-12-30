@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.89.0
+Version: 1.90.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.89.0');
+define('SDL_VER', '1.90.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -42,6 +42,7 @@ require_once __DIR__ . '/inc/privacy.php';
 require_once __DIR__ . '/inc/security.php';
 require_once __DIR__ . '/inc/wirtualny.php';
 require_once __DIR__ . '/inc/antispam.php';
+require_once __DIR__ . '/inc/astro.php';
 
 /* ---------- instalacja ---------- */
 
@@ -176,6 +177,12 @@ add_action('rest_api_init', function () {
 /* Jedno urządzenie {device, values} albo paczka {batch: [{device, values}, …]} – jedno zapytanie zamiast wielu.
    Błędna pozycja paczki nie wstrzymuje pozostałych; numery odrzuconych są w „errors”. */
 function sdl_push(WP_REST_Request $r) {
+    $wynik = sdl_push_zapisz($r);
+    sdl_astro_odswiez();
+    return $wynik;
+}
+
+function sdl_push_zapisz(WP_REST_Request $r) {
     $body = $r->get_json_params();
     if (!isset($body['batch'])) return sdl_push_one($body['device'] ?? '', $body['values'] ?? null);
     $batch = $body['batch'];
