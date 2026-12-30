@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.88.0
+Version: 1.89.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.88.0');
+define('SDL_VER', '1.89.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -173,11 +173,27 @@ add_action('rest_api_init', function () {
     register_rest_route('sdl/v1', '/events', ['methods' => 'GET', 'callback' => 'sdl_events', 'permission_callback' => $public]);
 });
 
+/* Jedno urządzenie {device, values} albo paczka {batch: [{device, values}, …]} – jedno zapytanie zamiast wielu.
+   Błędna pozycja paczki nie wstrzymuje pozostałych; numery odrzuconych są w „errors”. */
 function sdl_push(WP_REST_Request $r) {
+    $body = $r->get_json_params();
+    if (!isset($body['batch'])) return sdl_push_one($body['device'] ?? '', $body['values'] ?? null);
+    $batch = $body['batch'];
+    if (!is_array($batch) || !$batch || count($batch) > 20) {
+        return new WP_Error('sdl_bad', 'Nieprawidłowe dane', ['status' => 400]);
+    }
+    $saved = 0;
+    $errors = [];
+    foreach (array_values($batch) as $i => $item) {
+        $res = is_array($item) ? sdl_push_one($item['device'] ?? '', $item['values'] ?? null) : null;
+        if (!is_array($res)) { $errors[] = $i; continue; }
+        $saved += $res['saved'] ?? 0;
+    }
+    return ['ok' => !$errors, 'saved' => $saved, 'errors' => $errors];
+}
+
+function sdl_push_one($device, $values) {
     global $wpdb;
-    $body   = $r->get_json_params();
-    $device = $body['device'] ?? '';
-    $values = $body['values'] ?? null;
     if (!sdl_key_ok($device) || !is_array($values) || count($values) > 40) {
         return new WP_Error('sdl_bad', 'Nieprawidłowe dane', ['status' => 400]);
     }
