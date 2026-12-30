@@ -67,7 +67,7 @@ function sdl_wd_current() {
    Adres IP trzymamy tylko jako skrót i tylko przez te 15 minut. */
 function sdl_wd_limit_keys($login) {
     return [
-        'sdl_wd_i_' . md5(wp_salt('nonce') . ($_SERVER['REMOTE_ADDR'] ?? '')) => 8,
+        'sdl_wd_i_' . md5(wp_salt('nonce') . sdl_ip()) => 8,
         'sdl_wd_l_' . md5(strtolower($login)) => 20,
     ];
 }

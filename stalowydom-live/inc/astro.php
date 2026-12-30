@@ -16,13 +16,19 @@ function sdl_astro_zywe(): array {
 }
 
 /* Wpisuje bieżące liczby do gotowej strony: <span data-v="heiko.noel_top" data-dec="1">–</span>.
-   $dane: urządzenie => metryka => wartość. Brak wartości = „–”. Reszta pliku zostaje bez zmian. */
+   Opcjonalnie po data-dec: data-j="…" (jednostka po liczbie) i data-brak="…" (tekst zamiast „–”).
+   <span data-czas="aquilo.battery"></span> = „odczyt z 30.12.2026, 16:10” (czas polski), bez odczytu puste.
+   $dane: urządzenie => metryka => wartość; $dane['_czas'] tak samo, z czasem odczytu. Reszta pliku zostaje bez zmian. */
 function sdl_wpisz_liczby(string $html, array $dane): string {
-    $wynik = preg_replace_callback('~(<span data-v="([a-z0-9_]+)\.([a-z0-9_]+)" data-dec="(\d)">)[^<]*(</span>)~', function ($m) use ($dane) {
+    $wynik = preg_replace_callback('~(<span data-v="([a-z0-9_]+)\.([a-z0-9_]+)" data-dec="(\d)"(?: data-j="([^"<>]*)" data-brak="([^"<>]*)")?>)[^<]*</span>~', function ($m) use ($dane) {
         $v = $dane[$m[2]][$m[3]] ?? null;
-        $t = is_numeric($v) ? number_format((float) $v, (int) $m[4], ',', abs((float) $v) >= 10000 ? "\u{00A0}" : '') : '–';
-        return $m[1] . $t . $m[5];
+        $t = is_numeric($v) ? number_format((float) $v, (int) $m[4], ',', abs((float) $v) >= 10000 ? "\u{00A0}" : '') . ($m[5] ?? '') : ($m[6] ?? '–');
+        return $m[1] . $t . '</span>';
     }, $html);
+    $wynik = preg_replace_callback('~(<span data-czas="([a-z0-9_]+)\.([a-z0-9_]+)">)[^<]*</span>~', function ($m) use ($dane) {
+        $ts = $dane['_czas'][$m[2]][$m[3]] ?? null;
+        return $m[1] . ($ts ? 'odczyt z ' . wp_date('d.m.Y, H:i', (int) $ts, sdl_tz()) : '') . '</span>';
+    }, $wynik ?? $html);
     return $wynik ?? $html;
 }
 
@@ -41,13 +47,13 @@ function sdl_odswiez_plik(string $plik, array $dane): bool {
 /* urządzenia i metryki, których liczby są na stronie: ostatnie odczyty prosto z bazy, bez pamięci podręcznej */
 function sdl_astro_dane(string $html): array {
     global $wpdb;
-    preg_match_all('~ data-v="([a-z0-9_]+)\.[a-z0-9_]+"~', $html, $m);
+    preg_match_all('~ data-(?:v|czas)="([a-z0-9_]+)\.[a-z0-9_]+"~', $html, $m);
     $t = sdl_table();
     $dane = [];
     foreach (array_unique($m[1]) as $dev) {
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT r.metric, r.value FROM $t r JOIN (SELECT metric, MAX(id) mid FROM $t WHERE device=%s AND ts > UTC_TIMESTAMP() - INTERVAL 2 DAY GROUP BY metric) m ON r.id = m.mid", $dev));
-        foreach ($rows ?: [] as $r) $dane[$dev][$r->metric] = (float) $r->value;
+            "SELECT r.metric, r.value, r.ts FROM $t r JOIN (SELECT metric, MAX(id) mid FROM $t WHERE device=%s AND ts > UTC_TIMESTAMP() - INTERVAL 2 DAY GROUP BY metric) m ON r.id = m.mid", $dev));
+        foreach ($rows ?: [] as $r) { $dane[$dev][$r->metric] = (float) $r->value; $dane['_czas'][$dev][$r->metric] = strtotime($r->ts . ' UTC'); }
     }
     return $dane;
 }

@@ -2,14 +2,14 @@
 /*
 Plugin Name: StalowyDOM Live Data
 Description: Odbiera odczyty z Home Assistant i pokazuje je na stronie jako kafelki i wykresy. Shortcode: [sdl_heiko].
-Version: 1.91.0
+Version: 1.92.0
 Author: StalowyDOM
 Requires PHP: 7.4
 */
 
 if (!defined('ABSPATH')) exit;
 
-define('SDL_VER', '1.91.0');
+define('SDL_VER', '1.92.0');
 define('SDL_URL', plugin_dir_url(__FILE__));
 
 function sdl_table() { global $wpdb; return $wpdb->prefix . 'sdl_readings'; }
@@ -43,6 +43,7 @@ require_once __DIR__ . '/inc/security.php';
 require_once __DIR__ . '/inc/wirtualny.php';
 require_once __DIR__ . '/inc/antispam.php';
 require_once __DIR__ . '/inc/astro.php';
+require_once __DIR__ . '/inc/kontakt.php';
 
 /* ---------- instalacja ---------- */
 
@@ -2888,7 +2889,7 @@ add_action('init', function () {
         $all = get_option('sdl_qr', []);
         $c = $all[$code] ?? ['total' => 0, 'unique' => 0, 'today' => 0, 'day' => $day, 'last' => 0];
         if ($c['day'] !== $day) { $c['today'] = 0; $c['day'] = $day; }
-        $hash = substr(hash('sha256', wp_salt('nonce') . $day . ($_SERVER['REMOTE_ADDR'] ?? '') . $ua), 0, 16);
+        $hash = substr(hash('sha256', wp_salt('nonce') . $day . sdl_ip() . $ua), 0, 16);
         $seen = get_transient('sdl_qr_seen_' . $code) ?: [];
         if (($seen['day'] ?? '') !== $day) $seen = ['day' => $day, 'h' => []];
         if (!in_array($hash, $seen['h'], true)) {

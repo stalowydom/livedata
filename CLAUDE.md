@@ -92,8 +92,10 @@ Historia:
 ## Astro (od 1.90.0)
 - `inc/astro.php`: podstrony zbudowane w Astro (źródło w prywatnym repozytorium nowej strony) wgrywa się zipem przez `POST /sdl/v1/astro/proba` (administrator, pole `paczka`: `<strona>/index.html` i `_www/…`). Trafiają pod próbny adres `/astro-proba/<strona>/`, muszą mieć noindex. `DELETE` tego samego adresu je usuwa. 
 - Na żywo (od 1.91.0): `POST /sdl/v1/astro/zywo` z paczką bez noindex kładzie plik pod `/<strona>/`; powrót do WordPressa: `DELETE /sdl/v1/astro/zywo?strona=<strona>`. Każde przełączenie strony = osobna zgoda właściciela. Strony w WordPressie nie usuwać.
-- Strony w Astro: `/zbiornik-noel/` (od 30.12.2026, wersja 1.4). Ich treść, numer wersji, menu, stopkę i baner zmienia się w repozytorium nowej strony, nie w WordPressie ani w shortcodzie. Zmiana menu lub stopki w Divi = ta sama zmiana tam.
-- Liczby: znaczniki `<span data-v="urządzenie.metryka" data-dec="1">` w gotowym pliku, wpisywane po każdym `/push`. Test: `php tools/test-astro.php`.
+- Strony w Astro: `/zbiornik-noel/` (od 30.12.2026, wersja 1.4), `/aquilo/` (wersja 2.6) i `/kontakt/` (od 30.12.2026). Ich treść, numer wersji, menu, stopkę i baner zmienia się w repozytorium nowej strony, nie w WordPressie ani w shortcodzie. Zmiana menu lub stopki w Divi = ta sama zmiana tam.
+- Liczby: znaczniki `<span data-v="urządzenie.metryka" data-dec="1">` w gotowym pliku, wpisywane po każdym `/push`; od 1.92.0 także `data-j` (jednostka), `data-brak` (tekst przy braku odczytu) i `data-czas="urządzenie.metryka"` (data odczytu). Test: `php tools/test-astro.php`.
+- Formularz `/kontakt/` (`inc/kontakt.php`, od 1.92.0): `GET/POST /sdl/v1/kontakt`, bez WPForms. Odbiorcę i nadawcę czyta z ustawień formularza 281 w WPForms, więc tego formularza nie usuwać, dopóki adresy nie trafią do ustawień wtyczki. Ocena spamu z `inc/antispam.php`, limit 5 wiadomości na godzinę z adresu i 30 łącznie. Test: `php tools/test-kontakt.php`.
+- Adres gościa we wtyczce bierz z `sdl_ip()` (strona stoi za Cloudflare), nie z `REMOTE_ADDR`.
 
 ## Kod QR
 - Kody QR wskazują na `https://stalowydom.com/qr` (lub `/qr/<nazwa>` dla osobnych kodów, np. ulotka, baner) – nasza domena, więc kod nie wygasa. Wtyczka liczy skany (łącznie, osoby, dziś), przekierowuje na stronę główną z `utm_source=qr&utm_medium=<nazwa>`.
