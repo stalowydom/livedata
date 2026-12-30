@@ -89,8 +89,10 @@ Historia:
 - Panel (od 1.86.0): opcja przy osobie nazywa się „Dane na żywo” (czujniki, pompa, światła; kolumna `odczyty`), można ją zaznaczyć już przy dodawaniu osoby, domyślnie wyłączona.
 - Światła w modelu (od 1.85.0): `/sdl/v1/push` z `device: wirtualny_swiatla`, `values` = grupa → lista żarówek (`{"wlaczone":true,"jasnosc":33,"rgb":[r,g,b]}` albo `kelwin`, `null` = nie wiadomo) w kolejności z `KOLEJNOSC` modelu. Stan świateł zdradza obecność w domu – tylko prywatny schowek, ten sam dostęp co czujniki. Lista „grupa → encje” jest w Home Assistant.
 
-## Astro (pilotaż, od 1.90.0)
-- `inc/astro.php`: podstrony zbudowane w Astro (źródło w prywatnym repozytorium nowej strony) wgrywa się zipem przez `POST /sdl/v1/astro/proba` (administrator, pole `paczka`: `<strona>/index.html` i `_www/…`). Trafiają pod próbny adres `/astro-proba/<strona>/`, muszą mieć noindex. `DELETE` tego samego adresu je usuwa. Żywych adresów moduł nie przełącza – to osobna decyzja właściciela.
+## Astro (od 1.90.0)
+- `inc/astro.php`: podstrony zbudowane w Astro (źródło w prywatnym repozytorium nowej strony) wgrywa się zipem przez `POST /sdl/v1/astro/proba` (administrator, pole `paczka`: `<strona>/index.html` i `_www/…`). Trafiają pod próbny adres `/astro-proba/<strona>/`, muszą mieć noindex. `DELETE` tego samego adresu je usuwa. 
+- Na żywo (od 1.91.0): `POST /sdl/v1/astro/zywo` z paczką bez noindex kładzie plik pod `/<strona>/`; powrót do WordPressa: `DELETE /sdl/v1/astro/zywo?strona=<strona>`. Każde przełączenie strony = osobna zgoda właściciela. Strony w WordPressie nie usuwać.
+- Strony w Astro: `/zbiornik-noel/` (od 30.12.2026, wersja 1.4). Ich treść, numer wersji, menu, stopkę i baner zmienia się w repozytorium nowej strony, nie w WordPressie ani w shortcodzie. Zmiana menu lub stopki w Divi = ta sama zmiana tam.
 - Liczby: znaczniki `<span data-v="urządzenie.metryka" data-dec="1">` w gotowym pliku, wpisywane po każdym `/push`. Test: `php tools/test-astro.php`.
 
 ## Kod QR
